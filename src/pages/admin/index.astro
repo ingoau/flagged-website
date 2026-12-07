@@ -61,10 +61,9 @@ const statTiles = [
     </form>
 
     <p class="text-sm text-green-300/70">
-        {rows.length}
-        {rows.length === 1 ? "person" : "people"}
-        {query && ` matching "${query}"`}. # is signup order among everyone
-        who hasn't been removed.
+        {`${rows.length} ${rows.length === 1 ? "person" : "people"}`}{
+            query && ` matching "${query}"`
+        }. # is signup order among everyone who hasn't been removed.
     </p>
 
     <div class="overflow-x-auto">
@@ -94,10 +93,8 @@ const statTiles = [
                                 {row.position ?? "—"}
                             </td>
                             <td class="px-2 py-1">
-                                <a href={`/admin/rsvp/${row.id}`} class="underline">
-                                    {row.name}
-                                </a>
-                                {row.slack_username && (
+                                <a href={`/admin/rsvp/${row.id}`}>{row.name}</a>
+                                {row.slack_username && row.slack_username !== row.name && (
                                     <div class="text-xs text-green-300/60">
                                         @{row.slack_username}
                                     </div>
