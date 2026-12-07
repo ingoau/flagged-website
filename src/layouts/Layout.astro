@@ -1,6 +1,12 @@
 ---
 import { Font } from "astro:assets";
 import "../styles/global.css";
+
+interface Props {
+    title?: string;
+}
+
+const { title = "Flagged YSWS" } = Astro.props;
 ---
 
 <!doctype html>
@@ -12,7 +18,7 @@ import "../styles/global.css";
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="icon" href="/favicon.ico" />
         <meta name="generator" content={Astro.generator} />
-        <title>Flagged YSWS</title>
+        <title>{title}</title>
     </head>
     <body>
         <slot />

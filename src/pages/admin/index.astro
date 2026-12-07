@@ -1,0 +1,137 @@
+---
+import AdminShell from "../../components/AdminShell.astro";
+import Button from "../../components/Button.astro";
+import TerminalPanel from "../../components/TerminalPanel.astro";
+import { getStats, listRsvps } from "../../lib/db";
+import { SOURCE_LABELS, formatTimestamp, slackProfileUrl } from "../../lib/format";
+import { requireAdmin } from "../../lib/session";
+export const prerender = false;
+
+const user = await requireAdmin(Astro);
+if (user instanceof Response) return user;
+
+const query = Astro.url.searchParams.get("q") ?? "";
+const includeRemoved = Astro.url.searchParams.get("removed") === "1";
+const [rows, stats] = await Promise.all([
+    listRsvps({ query, includeRemoved }),
+    getStats(),
+]);
+
+const statTiles = [
+    { label: "RSVPs", value: stats?.active ?? 0 },
+    { label: "done a CTF", value: stats?.done_ctf ?? 0 },
+    { label: "were referred", value: stats?.referred ?? 0 },
+    { label: "removed", value: stats?.removed ?? 0 },
+];
+---
+
+<AdminShell user={user} title="people" active="people">
+    <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+        {
+            statTiles.map((tile) => (
+                <TerminalPanel class="p-3">
+                    <div class="text-2xl">{tile.value}</div>
+                    <div class="text-sm text-green-300/70">{tile.label}</div>
+                </TerminalPanel>
+            ))
+        }
+    </div>
+
+    <form method="get" class="flex flex-col gap-2 md:flex-row md:items-center">
+        <label class="sr-only" for="q">Search</label>
+        <input
+            id="q"
+            name="q"
+            type="search"
+            value={query}
+            placeholder="search name, slack id, username, email, referrer"
+            class="grow border-2 border-green-500/25 bg-black px-3 py-1 placeholder:text-green-300/40"
+        />
+        <label class="flex items-center gap-2 text-sm">
+            <input
+                type="checkbox"
+                name="removed"
+                value="1"
+                checked={includeRemoved}
+                class="accent-green-400"
+            />
+            show removed
+        </label>
+        <Button type="submit">search</Button>
+    </form>
+
+    <p class="text-sm text-green-300/70">
+        {rows.length}
+        {rows.length === 1 ? "person" : "people"}
+        {query && ` matching "${query}"`}. # is signup order among everyone
+        who hasn't been removed.
+    </p>
+
+    <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left text-sm">
+            <thead>
+                <tr class="border-b-2 border-green-500/25 text-green-300/70">
+                    <th class="px-2 py-1 font-normal">#</th>
+                    <th class="px-2 py-1 font-normal">name</th>
+                    <th class="px-2 py-1 font-normal">slack id</th>
+                    <th class="px-2 py-1 font-normal">ctf?</th>
+                    <th class="px-2 py-1 font-normal">referred by</th>
+                    <th class="px-2 py-1 font-normal">referrals</th>
+                    <th class="px-2 py-1 font-normal">source</th>
+                    <th class="px-2 py-1 font-normal">rsvp'd</th>
+                </tr>
+            </thead>
+            <tbody>
+                {
+                    rows.map((row) => (
+                        <tr
+                            class:list={[
+                                "border-b border-green-500/15 align-top",
+                                row.deleted_at && "text-green-100/40 line-through",
+                            ]}
+                        >
+                            <td class="px-2 py-1">
+                                {row.position ?? "—"}
+                            </td>
+                            <td class="px-2 py-1">
+                                <a href={`/admin/rsvp/${row.id}`} class="underline">
+                                    {row.name}
+                                </a>
+                                {row.slack_username && (
+                                    <div class="text-xs text-green-300/60">
+                                        @{row.slack_username}
+                                    </div>
+                                )}
+                            </td>
+                            <td class="px-2 py-1">
+                                <a
+                                    href={slackProfileUrl(row.slack_id)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    {row.slack_id}
+                                </a>
+                            </td>
+                            <td class="px-2 py-1">
+                                {row.has_done_ctf ? "yes" : "no"}
+                            </td>
+                            <td class="px-2 py-1">
+                                {row.referrer &&
+                                    (row.referrer_name ?? row.referrer)}
+                            </td>
+                            <td class="px-2 py-1">
+                                {row.referral_count || ""}
+                            </td>
+                            <td class="px-2 py-1 whitespace-nowrap">
+                                {SOURCE_LABELS[row.source]}
+                            </td>
+                            <td class="px-2 py-1 whitespace-nowrap">
+                                {formatTimestamp(row.created_at)}
+                            </td>
+                        </tr>
+                    ))
+                }
+            </tbody>
+        </table>
+    </div>
+</AdminShell>

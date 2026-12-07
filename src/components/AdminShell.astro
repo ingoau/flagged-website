@@ -1,0 +1,47 @@
+---
+import Layout from "../layouts/Layout.astro";
+import TerminalWindow from "./TerminalWindow.astro";
+import UserInfoPanel from "./UserInfoPanel.astro";
+import type { SessionUser } from "../lib/session";
+
+interface Props {
+    user: SessionUser;
+    title: string;
+    active: "people" | "referrals";
+}
+
+const { user, title, active } = Astro.props;
+const nav = [
+    { id: "people", href: "/admin", label: "people" },
+    { id: "referrals", href: "/admin/referrals", label: "referrals" },
+] as const;
+---
+
+<Layout title={`${title} · Flagged admin`}>
+    <div class="mx-auto max-w-7xl p-4 text-green-100">
+        <TerminalWindow
+            titleSuffix={` --admin ${title}`}
+            bodyClass="flex flex-col gap-4 p-4"
+        >
+            <UserInfoPanel name={user.name} slackId={user.slackId} />
+            <nav class="flex flex-row flex-wrap gap-2 text-sm">
+                {
+                    nav.map((item) => (
+                        <a
+                            href={item.href}
+                            class:list={[
+                                "border-2 px-3 py-1",
+                                item.id === active
+                                    ? "border-green-400 bg-green-400/25"
+                                    : "border-green-500/25 bg-green-500/5",
+                            ]}
+                        >
+                            ./{item.label}
+                        </a>
+                    ))
+                }
+            </nav>
+            <slot />
+        </TerminalWindow>
+    </div>
+</Layout>

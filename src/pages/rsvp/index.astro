@@ -3,79 +3,30 @@ import Layout from "../../layouts/Layout.astro";
 import TerminalWindow from "../../components/TerminalWindow.astro";
 import Button from "../../components/Button.astro";
 import UserInfoPanel from "../../components/UserInfoPanel.astro";
-import { auth } from "../../lib/auth";
-import { parseSetCookieHeader } from "better-auth/cookies";
+import { requireUser } from "../../lib/session";
+import { createRsvp, getActiveRsvp } from "../../lib/db";
 export const prerender = false;
-import Airtable from "airtable";
 
-const base = new Airtable({
-    apiKey: import.meta.env.AIRTABLE_API_KEY,
-}).base(import.meta.env.AIRTABLE_BASE_ID);
+const user = await requireUser(Astro);
+if (user instanceof Response) return user;
 
-const user = await auth.api.getSession({
-    headers: Astro.request.headers,
-});
-
-if (!user) {
-    const { headers, response } = await auth.api.signInWithOAuth2({
-        body: {
-            providerId: "hca",
-            callbackURL: Astro.request.url,
-        },
-        headers: Astro.request.headers,
-        returnHeaders: true,
-    });
-
-    const setCookie = headers.get("set-cookie");
-    if (setCookie) {
-        const cookies = parseSetCookieHeader(setCookie);
-
-        for (const [name, attrs] of cookies) {
-            Astro.cookies.set(name, attrs.value, {
-                domain: attrs.domain,
-                expires: attrs.expires,
-                httpOnly: attrs.httponly,
-                maxAge: attrs["max-age"],
-                path: attrs.path ?? "/",
-                sameSite: attrs.samesite,
-                secure: attrs.secure,
-            });
-        }
-    }
-
-    if (response.redirect) {
-        return Astro.redirect(response.url);
-    }
-}
-
-if (
-    (
-        await base("RSVPs")
-            .select({
-                maxRecords: 1,
-                filterByFormula: `{Slack ID} = "${user?.user.slack_id}"`,
-            })
-            .firstPage()
-    ).length
-) {
+if (await getActiveRsvp(user.slackId)) {
     return Astro.redirect("/rsvp/alreadydone");
 }
 
 if (Astro.request.method === "POST") {
     const formData = await Astro.request.formData();
     const hasDoneCTF = formData.get("ctf") === "yes";
-    const referrer = formData.get("ref");
+    const ref = formData.get("ref");
+    const referrer = typeof ref === "string" ? ref.trim().slice(0, 64) : "";
     try {
-        await base("RSVPs").create([
-            {
-                fields: {
-                    Name: user?.user.name,
-                    "Slack ID": user?.user.slack_id,
-                    "Has done a CTF": hasDoneCTF,
-                    Referrer: typeof referrer === "string" ? referrer : "",
-                },
-            },
-        ]);
+        const created = await createRsvp({
+            slackId: user.slackId,
+            name: user.name,
+            hasDoneCtf: hasDoneCTF,
+            referrer: referrer || null,
+        });
+        if (!created) return Astro.redirect("/rsvp/alreadydone");
     } catch (e) {
         console.error(e);
         return Astro.redirect("/rsvp/error");
@@ -93,8 +44,8 @@ if (Astro.request.method === "POST") {
             <div class="max-w-xl flex flex-col gap-4">
                 RSVPing as
                 <UserInfoPanel
-                    name={user?.user.name}
-                    slackId={user?.user.slack_id}
+                    name={user.name}
+                    slackId={user.slackId}
                 />
                 Just a quick question. Have you ever done a CTF (capture the flag)
                 before?

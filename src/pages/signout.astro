@@ -1,31 +1,17 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import { parseSetCookieHeader } from "better-auth/cookies";
-import { auth } from "../lib/auth";
+import { getAuth } from "../lib/auth";
+import { applySetCookie } from "../lib/session";
 import Button from "../components/Button.astro";
 import TerminalWindow from "../components/TerminalWindow.astro";
+export const prerender = false;
 
-const { headers, response } = await auth.api.signOut({
+const { headers, response } = await getAuth().api.signOut({
     headers: Astro.request.headers,
     returnHeaders: true,
 });
 
-const setCookie = headers.get("set-cookie");
-if (setCookie) {
-    const cookies = parseSetCookieHeader(setCookie);
-
-    for (const [name, attrs] of cookies) {
-        Astro.cookies.set(name, attrs.value, {
-            domain: attrs.domain,
-            expires: attrs.expires,
-            httpOnly: attrs.httponly,
-            maxAge: attrs["max-age"],
-            path: attrs.path ?? "/",
-            sameSite: attrs.samesite,
-            secure: attrs.secure,
-        });
-    }
-}
+applySetCookie(Astro, headers);
 ---
 
 <Layout>
