@@ -19,53 +19,44 @@ const leaders = (await referralLeaderboard()).map((row) => ({
 const total = leaders.reduce((sum, row) => sum + row.count, 0);
 ---
 
-<AdminShell user={user} title="referrals" active="referrals">
-    <p class="text-sm text-green-300/70">
+<AdminShell user={user} title="Referrals" active="referrals">
+    <div class="page-head"><h1>Referrals</h1></div>
+    <p class="muted">
         {total} referred {total === 1 ? "RSVP" : "RSVPs"} from {leaders.length}
         {leaders.length === 1 ? "referrer" : "referrers"}. Removed RSVPs aren't
         counted.
     </p>
 
-    <div class="overflow-x-auto">
-        <table class="w-full border-collapse text-left text-sm">
+    <div class="table-wrap">
+        <table class="table">
             <thead>
-                <tr class="border-b-2 border-green-500/25 text-green-300/70">
-                    <th class="px-2 py-1 font-normal">referrer</th>
-                    <th class="px-2 py-1 font-normal">count</th>
-                    <th class="px-2 py-1 font-normal">referred</th>
+                <tr>
+                    <th>Referrer</th>
+                    <th class="num">Count</th>
+                    <th>Referred</th>
                 </tr>
             </thead>
             <tbody>
                 {
                     leaders.map((row) => (
-                        <tr class="border-b border-green-500/15 align-top">
-                            <td class="px-2 py-1">
+                        <tr>
+                            <td>
                                 {row.referrer_id ? (
-                                    <a href={`/admin/rsvp/${row.referrer_id}`}>
-                                        {row.referrer_name}
-                                    </a>
+                                    <a href={`/admin/rsvp/${row.referrer_id}`}>{row.referrer_name}</a>
                                 ) : (
-                                    <span title="Hasn't RSVP'd">
-                                        not an RSVP
-                                    </span>
+                                    <span class="muted" title="Hasn't RSVP'd">Not an RSVP</span>
                                 )}
-                                <div class="mt-1 text-xs">
-                                    <a
-                                        href={slackProfileUrl(row.referrer)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
+                                <div>
+                                    <a class="sub" href={slackProfileUrl(row.referrer)} target="_blank" rel="noreferrer">
                                         {row.referrer}
                                     </a>
                                 </div>
                             </td>
-                            <td class="px-2 py-1">{row.count}</td>
-                            <td class="px-2 py-1">
-                                <div class="flex flex-wrap gap-x-3 gap-y-1">
+                            <td class="num">{row.count}</td>
+                            <td>
+                                <div class="names">
                                     {row.referred.map((r) => (
-                                        <a href={`/admin/rsvp/${r.id}`}>
-                                            {r.name}
-                                        </a>
+                                        <a href={`/admin/rsvp/${r.id}`}>{r.name}</a>
                                     ))}
                                 </div>
                             </td>
@@ -76,3 +67,14 @@ const total = leaders.reduce((sum, row) => sum + row.count, 0);
         </table>
     </div>
 </AdminShell>
+
+<style>
+    .names {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+    }
+    .sub {
+        font-size: 11px;
+    }
+</style>

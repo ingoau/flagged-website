@@ -1,7 +1,5 @@
 ---
 import AdminShell from "../../components/AdminShell.astro";
-import Button from "../../components/Button.astro";
-import TerminalPanel from "../../components/TerminalPanel.astro";
 import { getStats, listRsvps } from "../../lib/db";
 import { SOURCE_LABELS, formatTimestamp, slackProfileUrl } from "../../lib/format";
 import { requireAdmin } from "../../lib/session";
@@ -18,113 +16,85 @@ const [rows, stats] = await Promise.all([
 ]);
 
 const statTiles = [
-    { label: "RSVPs", value: stats?.active ?? 0 },
-    { label: "done a CTF", value: stats?.done_ctf ?? 0 },
+    { label: "RSVP'd", value: stats?.active ?? 0 },
+    { label: "have done a CTF", value: stats?.done_ctf ?? 0 },
     { label: "were referred", value: stats?.referred ?? 0 },
     { label: "removed", value: stats?.removed ?? 0 },
 ];
 ---
 
-<AdminShell user={user} title="people" active="people">
-    <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+<AdminShell user={user} title="People" active="people">
+    <div class="page-head"><h1>People</h1></div>
+
+    <div class="stats">
         {
             statTiles.map((tile) => (
-                <TerminalPanel class="p-3">
-                    <div class="text-2xl">{tile.value}</div>
-                    <div class="text-sm text-green-300/70">{tile.label}</div>
-                </TerminalPanel>
+                <div class="card neutral stat">
+                    <span class="value">{tile.value}</span>
+                    <span class="label">{tile.label}</span>
+                </div>
             ))
         }
     </div>
 
-    <form method="get" class="flex flex-col gap-2 md:flex-row md:items-center">
+    <form method="get" class="search">
         <label class="sr-only" for="q">Search</label>
         <input
             id="q"
             name="q"
             type="search"
             value={query}
-            placeholder="search name, slack id, username, email, referrer"
-            class="grow border-2 border-green-500/25 bg-black px-3 py-1 placeholder:text-green-300/40"
+            placeholder="Search name, Slack ID, username, email, referrer"
+            class="input"
         />
-        <label class="flex items-center gap-2 text-sm">
-            <input
-                type="checkbox"
-                name="removed"
-                value="1"
-                checked={includeRemoved}
-                class="accent-green-400"
-            />
-            show removed
+        <label class="checkbox">
+            <input type="checkbox" name="removed" value="1" checked={includeRemoved} />
+            Show removed
         </label>
-        <Button type="submit">search</Button>
+        <button type="submit" class="btn">Search</button>
     </form>
 
-    <p class="text-sm text-green-300/70">
+    <p class="muted">
         {`${rows.length} ${rows.length === 1 ? "person" : "people"}`}{
             query && ` matching "${query}"`
         }. # is signup order among everyone who hasn't been removed.
     </p>
 
-    <div class="overflow-x-auto">
-        <table class="w-full border-collapse text-left text-sm">
+    <div class="table-wrap">
+        <table class="table">
             <thead>
-                <tr class="border-b-2 border-green-500/25 text-green-300/70">
-                    <th class="px-2 py-1 font-normal">#</th>
-                    <th class="px-2 py-1 font-normal">name</th>
-                    <th class="px-2 py-1 font-normal">slack id</th>
-                    <th class="px-2 py-1 font-normal">ctf?</th>
-                    <th class="px-2 py-1 font-normal">referred by</th>
-                    <th class="px-2 py-1 font-normal">referrals</th>
-                    <th class="px-2 py-1 font-normal">source</th>
-                    <th class="px-2 py-1 font-normal">rsvp'd</th>
+                <tr>
+                    <th class="num">#</th>
+                    <th>Name</th>
+                    <th>Slack ID</th>
+                    <th>CTF before?</th>
+                    <th>Referred by</th>
+                    <th class="num">Referrals</th>
+                    <th>Source</th>
+                    <th>RSVP'd</th>
                 </tr>
             </thead>
             <tbody>
                 {
                     rows.map((row) => (
-                        <tr
-                            class:list={[
-                                "border-b border-green-500/15 align-top",
-                                row.deleted_at && "text-green-100/40 line-through",
-                            ]}
-                        >
-                            <td class="px-2 py-1">
-                                {row.position ?? "—"}
-                            </td>
-                            <td class="px-2 py-1">
+                        <tr class:list={{ removed: !!row.deleted_at }}>
+                            <td class="num">{row.position ?? "—"}</td>
+                            <td>
                                 <a href={`/admin/rsvp/${row.id}`}>{row.name}</a>
                                 {row.slack_username && row.slack_username !== row.name && (
-                                    <div class="text-xs text-green-300/60">
-                                        @{row.slack_username}
-                                    </div>
+                                    <div class="muted">@{row.slack_username}</div>
                                 )}
                             </td>
-                            <td class="px-2 py-1">
-                                <a
-                                    href={slackProfileUrl(row.slack_id)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                >
+                            <td>
+                                <a href={slackProfileUrl(row.slack_id)} target="_blank" rel="noreferrer">
                                     {row.slack_id}
                                 </a>
                             </td>
-                            <td class="px-2 py-1">
-                                {row.has_done_ctf ? "yes" : "no"}
-                            </td>
-                            <td class="px-2 py-1">
-                                {row.referrer &&
-                                    (row.referrer_name ?? row.referrer)}
-                            </td>
-                            <td class="px-2 py-1">
-                                {row.referral_count || ""}
-                            </td>
-                            <td class="px-2 py-1 whitespace-nowrap">
-                                {SOURCE_LABELS[row.source]}
-                            </td>
-                            <td class="px-2 py-1 whitespace-nowrap">
-                                {formatTimestamp(row.created_at)}
-                            </td>
+                            <td>{row.has_done_ctf ? "Yes" : "No"}</td>
+                            <td>{row.referrer && (row.referrer_name ?? row.referrer)}</td>
+                            <td class="num">{row.referral_count || ""}</td>
+                            <td class="nowrap">{SOURCE_LABELS[row.source]}</td>
+                            <td class="nowrap">{formatTimestamp(row.created_at)}</td>
                         </tr>
                     ))
                 }
@@ -132,3 +102,28 @@ const statTiles = [
         </table>
     </div>
 </AdminShell>
+
+<style>
+    .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 8px;
+    }
+    .search {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        align-items: center;
+    }
+    .search .input {
+        flex: 1 1 280px;
+        width: auto;
+    }
+    .nowrap {
+        white-space: nowrap;
+    }
+    tr.removed td {
+        color: var(--muted);
+        text-decoration: line-through;
+    }
+</style>

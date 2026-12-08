@@ -1,8 +1,5 @@
 ---
-import Layout from "../../layouts/Layout.astro";
-import TerminalWindow from "../../components/TerminalWindow.astro";
-import Button from "../../components/Button.astro";
-import UserInfoPanel from "../../components/UserInfoPanel.astro";
+import SiteShell from "../../components/SiteShell.astro";
 import { requireUser } from "../../lib/session";
 import { createRsvp, getActiveRsvp } from "../../lib/db";
 export const prerender = false;
@@ -35,65 +32,73 @@ if (Astro.request.method === "POST") {
 }
 ---
 
-<Layout>
-    <div class="prose prose-xl prose-invert mx-auto p-4">
-        <TerminalWindow
-            titleSuffix=" --rsvp"
-            bodyClass="min-h-72 flex justify-center items-center flex-col gap-4 p-4"
-        >
-            <div class="max-w-xl flex flex-col gap-4">
-                RSVPing as
-                <UserInfoPanel
-                    name={user.name}
-                    slackId={user.slackId}
-                />
-                Just a quick question. Have you ever done a CTF (capture the flag)
-                before?
-                <form action="/rsvp" method="post">
-                    <fieldset class="flex flex-col gap-4">
-                        <legend class="sr-only">
-                            Have you ever done a capture the flag before?
-                        </legend>
-                        <div class="w-full grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <label class="cursor-pointer">
-                                <input
-                                    class="peer sr-only"
-                                    type="radio"
-                                    id="ctf-no"
-                                    value="no"
-                                    name="ctf"
-                                    required
-                                />
-                                <span
-                                    class="flex items-center justify-center border-2 border-green-500/25 bg-green-500/5 px-4 py-3 text-center transition peer-checked:border-green-500 peer-checked:bg-green-500/15"
-                                >
-                                    No
-                                </span>
-                            </label>
-                            <label class="cursor-pointer">
-                                <input
-                                    class="peer sr-only"
-                                    type="radio"
-                                    id="ctf-yes"
-                                    value="yes"
-                                    name="ctf"
-                                />
-                                <span
-                                    class="flex items-center justify-center border-2 border-green-500/25 bg-green-500/5 px-4 py-3 text-center transition peer-checked:border-green-500 peer-checked:bg-green-500/15"
-                                >
-                                    Yes
-                                </span>
-                            </label>
-                        </div>
-                        <input
-                            type="hidden"
-                            name="ref"
-                            value={Astro.url.searchParams.get("ref")}
-                        />
-                        <Button type="submit">RSVP</Button>
-                    </fieldset>
-                </form>
-            </div>
-        </TerminalWindow>
+<SiteShell title="RSVP" user={user}>
+    <div class="page-head">
+        <h1>RSVP to Flagged</h1>
     </div>
-</Layout>
+    <p class="muted">
+        RSVPing as {user.name} ({user.slackId}). We'll let you know in Slack when
+        Flagged starts.
+    </p>
+    <form action="/rsvp" method="post" class="form">
+        <fieldset class="choice">
+            <legend>Have you ever done a CTF (capture the flag) before?</legend>
+            <div class="options">
+                <label>
+                    <input class="sr-only" type="radio" value="no" name="ctf" required />
+                    <span class="btn neutral">No</span>
+                </label>
+                <label>
+                    <input class="sr-only" type="radio" value="yes" name="ctf" />
+                    <span class="btn neutral">Yes</span>
+                </label>
+            </div>
+        </fieldset>
+        <input type="hidden" name="ref" value={Astro.url.searchParams.get("ref")} />
+        <div>
+            <button type="submit" class="btn solid">RSVP</button>
+        </div>
+    </form>
+</SiteShell>
+
+<style>
+    .choice {
+        margin: 0;
+        padding: 0;
+        border: none;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .choice legend {
+        padding: 0;
+        margin-bottom: 8px;
+        font-size: 13px;
+    }
+    .options {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .options label {
+        cursor: pointer;
+    }
+    .options .btn {
+        width: 100%;
+        min-height: 40px;
+        font-size: 13px;
+    }
+    /* the picked answer takes the green, selected look */
+    .options input:checked + .btn {
+        --h: var(--primary-rgb);
+        --c: var(--primary);
+        --b: var(--primary-border);
+        --hover-a: 0.2;
+        background: rgba(var(--h), 0.2);
+        box-shadow: 0 0 16px 0 rgba(var(--h), 0.25);
+    }
+    .options input:focus-visible + .btn {
+        outline: 1px solid var(--primary);
+        outline-offset: 2px;
+    }
+</style>

@@ -1,7 +1,5 @@
 ---
-import Layout from "../layouts/Layout.astro";
-import TerminalWindow from "./TerminalWindow.astro";
-import UserInfoPanel from "./UserInfoPanel.astro";
+import SiteShell from "./SiteShell.astro";
 import type { SessionUser } from "../lib/session";
 
 interface Props {
@@ -12,36 +10,30 @@ interface Props {
 
 const { user, title, active } = Astro.props;
 const nav = [
-    { id: "people", href: "/admin", label: "people" },
-    { id: "referrals", href: "/admin/referrals", label: "referrals" },
+    { id: "people", href: "/admin", label: "People" },
+    { id: "referrals", href: "/admin/referrals", label: "Referrals" },
 ] as const;
 ---
 
-<Layout title={`${title} · Flagged admin`}>
-    <div class="mx-auto max-w-7xl p-4 text-green-100">
-        <TerminalWindow
-            titleSuffix={` --admin ${title}`}
-            bodyClass="flex flex-col gap-4 p-4"
-        >
-            <UserInfoPanel name={user.name} slackId={user.slackId} />
-            <nav class="flex flex-row flex-wrap gap-2 text-sm">
-                {
-                    nav.map((item) => (
-                        <a
-                            href={item.href}
-                            class:list={[
-                                "border-2 px-3 py-1",
-                                item.id === active
-                                    ? "border-green-400 bg-green-400/25"
-                                    : "border-green-500/25 bg-green-500/5",
-                            ]}
-                        >
-                            ./{item.label}
-                        </a>
-                    ))
-                }
-            </nav>
-            <slot />
-        </TerminalWindow>
-    </div>
-</Layout>
+<SiteShell title={`${title} · Admin`} user={user} width={1360}>
+    <nav slot="nav" class="tabs" aria-label="Admin">
+        {
+            nav.map((item) => (
+                <a
+                    href={item.href}
+                    class:list={{ active: item.id === active }}
+                    aria-current={item.id === active ? "page" : undefined}
+                >
+                    {item.label}
+                </a>
+            ))
+        }
+    </nav>
+    <slot />
+</SiteShell>
+
+<style>
+    .tabs {
+        border-bottom: none;
+    }
+</style>

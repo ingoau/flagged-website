@@ -1,7 +1,5 @@
 ---
 import AdminShell from "../../../components/AdminShell.astro";
-import Button from "../../../components/Button.astro";
-import TerminalPanel from "../../../components/TerminalPanel.astro";
 import {
     getRsvpRow,
     listReferredBy,
@@ -69,100 +67,142 @@ const row = await getRsvpRow(id);
 if (!row) return new Response("Not found", { status: 404 });
 const referred = await listReferredBy(row.slack_id);
 const removed = !!row.deleted_at;
-
-const inputClass =
-    "w-full border-2 border-green-500/25 bg-black px-3 py-1 placeholder:text-green-300/40";
 ---
 
 <AdminShell user={user} title={row.name} active="people">
-    <a href="/admin" class="text-sm">&lt;- back to everyone</a>
+    <div class="page-head">
+        <a href="/admin" class="back-link">&larr; Everyone</a>
+        <div class="row">
+            <h1>{row.name}</h1>
+            {removed && <span class="badge status alert">Removed</span>}
+        </div>
+    </div>
 
-    {error && <TerminalPanel class="border-red-500/50 bg-red-500/10 p-2">{error}</TerminalPanel>}
-    {notice && <TerminalPanel class="p-2">{notice}</TerminalPanel>}
+    {error && <div class="notice alert" role="alert"><div>{error}</div></div>}
+    {notice && <div class="notice" role="status"><div>{notice}</div></div>}
 
-    <div class="grid gap-4 lg:grid-cols-[2fr_1fr]">
-        <form method="post" class="flex flex-col gap-3">
+    <div class="layout">
+        <form method="post" class="form">
             <input type="hidden" name="action" value="save" />
-            <label class="flex flex-col gap-1">
-                <span class="text-sm text-green-300/70">name</span>
-                <input name="name" value={row.name} required class={inputClass} />
-            </label>
-            <label class="flex flex-col gap-1">
-                <span class="text-sm text-green-300/70">slack id</span>
-                <input name="slack_id" value={row.slack_id} required class={inputClass} />
-            </label>
-            <label class="flex flex-col gap-1">
-                <span class="text-sm text-green-300/70">slack username</span>
-                <input name="slack_username" value={row.slack_username ?? ""} class={inputClass} />
-            </label>
-            <label class="flex flex-col gap-1">
-                <span class="text-sm text-green-300/70">email</span>
-                <input name="email" type="email" value={row.email ?? ""} class={inputClass} />
-            </label>
-            <label class="flex flex-col gap-1">
-                <span class="text-sm text-green-300/70">referred by (slack id)</span>
-                <input
-                    name="referrer"
-                    value={row.referrer ?? ""}
-                    placeholder="nobody"
-                    class={inputClass}
-                />
-                {row.referrer && row.referrer_name && (
-                    <span class="text-xs text-green-300/60">{row.referrer_name}</span>
-                )}
-            </label>
-            <fieldset class="flex flex-col gap-1">
-                <legend class="text-sm text-green-300/70">done a CTF before?</legend>
-                <div class="flex gap-4">
-                    <label class="flex items-center gap-2">
-                        <input type="radio" name="has_done_ctf" value="yes" checked={!!row.has_done_ctf} class="accent-green-400" />
-                        yes
+            <div class="field">
+                <label for="name">Name</label>
+                <input id="name" name="name" value={row.name} required class="input" />
+            </div>
+            <div class="form-row">
+                <div class="field">
+                    <label for="slack_id">Slack ID</label>
+                    <input id="slack_id" name="slack_id" value={row.slack_id} required class="input" />
+                </div>
+                <div class="field">
+                    <label for="slack_username">Slack username</label>
+                    <input id="slack_username" name="slack_username" value={row.slack_username ?? ""} class="input" />
+                </div>
+            </div>
+            <div class="field">
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" value={row.email ?? ""} class="input" />
+            </div>
+            <div class="field">
+                <label for="referrer">Referred by (Slack ID)</label>
+                <input id="referrer" name="referrer" value={row.referrer ?? ""} placeholder="Nobody" class="input" />
+                {row.referrer && row.referrer_name && <span class="hint">{row.referrer_name}</span>}
+            </div>
+            <fieldset class="field radios">
+                <legend class="label">Done a CTF before?</legend>
+                <div class="row">
+                    <label class="checkbox">
+                        <input type="radio" name="has_done_ctf" value="yes" checked={!!row.has_done_ctf} />
+                        Yes
                     </label>
-                    <label class="flex items-center gap-2">
-                        <input type="radio" name="has_done_ctf" value="no" checked={!row.has_done_ctf} class="accent-green-400" />
-                        no
+                    <label class="checkbox">
+                        <input type="radio" name="has_done_ctf" value="no" checked={!row.has_done_ctf} />
+                        No
                     </label>
                 </div>
             </fieldset>
-            <Button type="submit" class="self-start">save</Button>
+            <div><button type="submit" class="btn solid">Save</button></div>
         </form>
 
-        <div class="flex flex-col gap-4">
-            <TerminalPanel class="flex flex-col gap-1 p-3 text-sm">
-                <div>
-                    status: {removed ? `removed ${formatTimestamp(row.deleted_at)}` : "active"}
-                </div>
-                <div>position: {row.position ?? "—"}</div>
-                <div>rsvp'd: {formatTimestamp(row.created_at)}</div>
-                <div>source: {SOURCE_LABELS[row.source]}</div>
-                <div>last changed: {formatTimestamp(row.updated_at)}</div>
-                <a href={slackProfileUrl(row.slack_id)} target="_blank" rel="noreferrer">
-                    open slack profile
-                </a>
-            </TerminalPanel>
+        <aside class="side">
+            <div class="card neutral">
+                <dl class="facts">
+                    <dt>Status</dt>
+                    <dd>{removed ? `Removed ${formatTimestamp(row.deleted_at)}` : "Active"}</dd>
+                    <dt>Position</dt>
+                    <dd>{row.position ?? "—"}</dd>
+                    <dt>RSVP'd</dt>
+                    <dd>{formatTimestamp(row.created_at)}</dd>
+                    <dt>Source</dt>
+                    <dd>{SOURCE_LABELS[row.source]}</dd>
+                    <dt>Last changed</dt>
+                    <dd>{formatTimestamp(row.updated_at)}</dd>
+                </dl>
+                <a href={slackProfileUrl(row.slack_id)} target="_blank" rel="noreferrer">Open Slack profile</a>
+            </div>
 
             <form
                 method="post"
                 onsubmit={removed ? undefined : "return confirm('Remove this RSVP? You can restore it later.')"}
             >
                 <input type="hidden" name="action" value={removed ? "restore" : "remove"} />
-                <Button type="submit" class={removed ? "" : "border-red-400/40 bg-red-500/20"}>
-                    {removed ? "restore rsvp" : "remove rsvp"}
-                </Button>
+                <button type="submit" class:list={["btn", { alert: !removed }]}>
+                    {removed ? "Restore RSVP" : "Remove RSVP"}
+                </button>
             </form>
 
-            <TerminalPanel class="flex flex-col gap-1 p-3 text-sm">
-                <div class="text-green-300/70">
-                    referred {referred.length} {referred.length === 1 ? "person" : "people"}
-                </div>
+            <div class="card neutral">
+                <h3>Referred {referred.length} {referred.length === 1 ? "person" : "people"}</h3>
                 {
                     referred.map((r) => (
                         <a href={`/admin/rsvp/${r.id}`}>
-                            {r.name} ({r.slack_id})
+                            {r.name} <span class="muted">({r.slack_id})</span>
                         </a>
                     ))
                 }
-            </TerminalPanel>
-        </div>
+            </div>
+        </aside>
     </div>
 </AdminShell>
+
+<style>
+    .page-head .row h1 {
+        margin: 0;
+    }
+    .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        gap: 32px;
+        align-items: start;
+    }
+    @media (max-width: 900px) {
+        .layout {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+    .radios {
+        margin: 0;
+        padding: 0;
+        border: none;
+    }
+    .radios legend {
+        padding: 0;
+        margin-bottom: 4px;
+    }
+    .side {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .facts {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 16px;
+        margin: 0 0 8px;
+    }
+    .facts dt {
+        color: var(--muted);
+    }
+    .facts dd {
+        margin: 0;
+    }
+</style>

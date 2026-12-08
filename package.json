@@ -14,16 +14,11 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "13.7.0",
-    "@astrojs/mdx": "^5.0.1",
-    "@tailwindcss/vite": "^4.2.1",
+    "@fontsource-variable/geist-mono": "^5.3.0",
     "astro": "6.4.8",
-    "better-auth": "^1.5.5",
-    "tailwindcss": "^4.2.1"
+    "better-auth": "^1.5.5"
   },
   "devDependencies": {
-    "@iconify-json/material-symbols": "^1.2.62",
-    "@tailwindcss/typography": "^0.5.19",
-    "unplugin-icons": "^23.0.1",
     "wrangler": "4.171.0"
   }
 }

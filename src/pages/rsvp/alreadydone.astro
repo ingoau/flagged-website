@@ -1,19 +1,12 @@
 ---
-import Button from "../../components/Button.astro";
-import Layout from "../../layouts/Layout.astro";
-import TerminalWindow from "../../components/TerminalWindow.astro";
+import SiteShell from "../../components/SiteShell.astro";
 ---
 
-<Layout>
-    <div class="prose prose-xl prose-invert mx-auto p-4">
-        <TerminalWindow
-            titleSuffix=" --rsvp"
-            bodyClass="min-h-72 flex justify-center items-center flex-col gap-4 p-4"
-        >
-                You've already RSVP'd!
-                <Button href="/pyramid" class="inline">
-                    View referral dashboard
-                </Button>
-        </TerminalWindow>
+<SiteShell title="Already RSVP'd">
+    <div class="page-head"><h1>You've already RSVP'd</h1></div>
+    <p class="muted">You're on the list. Share your referral link to bring friends along.</p>
+    <div class="row">
+        <a class="btn solid" href="/pyramid">View my referrals</a>
+        <a class="btn neutral" href="/">Home</a>
     </div>
-</Layout>
+</SiteShell>
