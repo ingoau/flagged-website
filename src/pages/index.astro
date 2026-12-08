@@ -70,6 +70,12 @@ const arrow =
         <main>
             <section class="hero">
                 <div class="wrap hero-col">
+                    <div class="notice warn draft">
+                        <div>
+                            Draft YSWS: This is not official and has not been
+                            finalised. We are still working on it.
+                        </div>
+                    </div>
                     <h1 class="logo-h">
                         <a href="/" aria-label="Flagged home"
                             ><Logo height={44} /></a
@@ -86,7 +92,8 @@ const arrow =
                     </p>
                     <div class="hrow">
                         <p class="sub">
-                            A Hack Club You Ship We Ship. No experience needed.
+                            A Hack Club You Ship We Ship, coming soon. No
+                            experience needed.
                         </p>
                         <div class="ctas">
                             <a class="btn solid big" href="/rsvp"
@@ -110,8 +117,8 @@ const arrow =
                             website, file or program. You have to find it.
                         </p>
                         <p class="lead">
-                            In Flagged you do both! Build challenges that hide a
-                            flag, and solve other people's to find theirs.
+                            In Flagged you'll do both! Build challenges that hide
+                            a flag, and solve other people's to find theirs.
                         </p>
                     </div>
                     <figure class="flagex">
@@ -202,8 +209,11 @@ const arrow =
 
             <section class="join">
                 <div class="wrap join-col">
-                    <h2 class="h2 big">Go capture some flags!</h2>
-                    <p class="lead">Then hide some of your own.</p>
+                    <h2 class="h2 big">Want in when it starts?</h2>
+                    <p class="lead">
+                        RSVP and we'll let you know in Slack when Flagged opens.
+                        Share your referral link to bring friends along.
+                    </p>
                     <div class="ctas">
                         <a class="btn solid big" href="/rsvp"
                             >RSVP<Fragment set:html={arrow} /></a
@@ -282,6 +292,11 @@ const arrow =
         flex-direction: column;
         gap: 24px;
         align-items: flex-start;
+    }
+    .draft {
+        align-self: stretch;
+        font-size: 13px;
+        line-height: 1.6;
     }
     .logo-h {
         margin: 0;
