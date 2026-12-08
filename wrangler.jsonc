@@ -8,6 +8,7 @@
   "observability": {
     "enabled": true
   },
+  "routes": [{ "pattern": "flagged-ysws.ingo.au", "custom_domain": true }],
   "d1_databases": [
     {
       "binding": "DB",
@@ -18,7 +19,7 @@
   ],
   // Set with `wrangler secret put <NAME>`, or in .dev.vars for local dev.
   //   ADMIN_SLACK_IDS: Slack IDs allowed into /admin, separated by commas or spaces
-  //   BETTER_AUTH_URL: public URL of the site, e.g. https://flagged-website.ingowolf.workers.dev
+  //   BETTER_AUTH_URL: public URL of the site, e.g. https://flagged-ysws.ingo.au
   "secrets": {
     "required": [
       "HCA_CLIENT_ID",
