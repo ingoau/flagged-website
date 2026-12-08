@@ -1,0 +1,208 @@
+---
+import AdminShell from "../../../components/AdminShell.astro";
+import {
+    getRsvpRow,
+    listReferredBy,
+    removeRsvp,
+    restoreRsvp,
+    updateRsvp,
+} from "../../../lib/db";
+import { SOURCE_LABELS, formatTimestamp, slackProfileUrl } from "../../../lib/format";
+import { requireAdmin } from "../../../lib/session";
+export const prerender = false;
+
+const user = await requireAdmin(Astro);
+if (user instanceof Response) return user;
+
+const id = Number(Astro.params.id);
+if (!Number.isInteger(id)) return new Response("Not found", { status: 404 });
+
+const SLACK_ID = /^[UW][A-Z0-9]{6,15}$/;
+let error: string | null = null;
+let notice: string | null = null;
+
+if (Astro.request.method === "POST") {
+    const form = await Astro.request.formData();
+    const action = form.get("action");
+    const text = (key: string) => String(form.get(key) ?? "").trim();
+
+    if (action === "remove") {
+        await removeRsvp(id);
+        notice = "Removed. They no longer count as RSVP'd and can RSVP again.";
+    } else if (action === "restore") {
+        const result = await restoreRsvp(id);
+        notice = result === "ok" ? "Restored." : null;
+        if (result === "duplicate") {
+            error = "Can't restore: this person has RSVP'd again since being removed.";
+        }
+    } else if (action === "save") {
+        const slackId = text("slack_id").toUpperCase();
+        const name = text("name");
+        const referrer = text("referrer").toUpperCase();
+        if (!SLACK_ID.test(slackId)) {
+            error = "Slack ID should look like U0123ABCD.";
+        } else if (!name) {
+            error = "Name can't be empty.";
+        } else if (referrer && !SLACK_ID.test(referrer)) {
+            error = "Referrer should be a Slack ID like U0123ABCD, or empty.";
+        } else {
+            const result = await updateRsvp(id, {
+                slackId,
+                name,
+                slackUsername: text("slack_username") || null,
+                email: text("email") || null,
+                hasDoneCtf: form.get("has_done_ctf") === "yes",
+                referrer: referrer || null,
+            });
+            if (result === "duplicate") {
+                error = `Another active RSVP already uses ${slackId}.`;
+            } else if (result === "ok") {
+                notice = "Saved.";
+            }
+        }
+    }
+}
+
+const row = await getRsvpRow(id);
+if (!row) return new Response("Not found", { status: 404 });
+const referred = await listReferredBy(row.slack_id);
+const removed = !!row.deleted_at;
+---
+
+<AdminShell user={user} title={row.name} active="people">
+    <div class="page-head">
+        <a href="/admin" class="back-link">&larr; Everyone</a>
+        <div class="row">
+            <h1>{row.name}</h1>
+            {removed && <span class="badge status alert">Removed</span>}
+        </div>
+    </div>
+
+    {error && <div class="notice alert" role="alert"><div>{error}</div></div>}
+    {notice && <div class="notice" role="status"><div>{notice}</div></div>}
+
+    <div class="layout">
+        <form method="post" class="form">
+            <input type="hidden" name="action" value="save" />
+            <div class="field">
+                <label for="name">Name</label>
+                <input id="name" name="name" value={row.name} required class="input" />
+            </div>
+            <div class="form-row">
+                <div class="field">
+                    <label for="slack_id">Slack ID</label>
+                    <input id="slack_id" name="slack_id" value={row.slack_id} required class="input" />
+                </div>
+                <div class="field">
+                    <label for="slack_username">Slack username</label>
+                    <input id="slack_username" name="slack_username" value={row.slack_username ?? ""} class="input" />
+                </div>
+            </div>
+            <div class="field">
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" value={row.email ?? ""} class="input" />
+            </div>
+            <div class="field">
+                <label for="referrer">Referred by (Slack ID)</label>
+                <input id="referrer" name="referrer" value={row.referrer ?? ""} placeholder="Nobody" class="input" />
+                {row.referrer && row.referrer_name && <span class="hint">{row.referrer_name}</span>}
+            </div>
+            <fieldset class="field radios">
+                <legend class="label">Done a CTF before?</legend>
+                <div class="row">
+                    <label class="checkbox">
+                        <input type="radio" name="has_done_ctf" value="yes" checked={!!row.has_done_ctf} />
+                        Yes
+                    </label>
+                    <label class="checkbox">
+                        <input type="radio" name="has_done_ctf" value="no" checked={!row.has_done_ctf} />
+                        No
+                    </label>
+                </div>
+            </fieldset>
+            <div><button type="submit" class="btn solid">Save</button></div>
+        </form>
+
+        <aside class="side">
+            <div class="card neutral">
+                <dl class="facts">
+                    <dt>Status</dt>
+                    <dd>{removed ? `Removed ${formatTimestamp(row.deleted_at)}` : "Active"}</dd>
+                    <dt>Position</dt>
+                    <dd>{row.position ?? "—"}</dd>
+                    <dt>RSVP'd</dt>
+                    <dd>{formatTimestamp(row.created_at)}</dd>
+                    <dt>Source</dt>
+                    <dd>{SOURCE_LABELS[row.source]}</dd>
+                    <dt>Last changed</dt>
+                    <dd>{formatTimestamp(row.updated_at)}</dd>
+                </dl>
+                <a href={slackProfileUrl(row.slack_id)} target="_blank" rel="noreferrer">Open Slack profile</a>
+            </div>
+
+            <form
+                method="post"
+                onsubmit={removed ? undefined : "return confirm('Remove this RSVP? You can restore it later.')"}
+            >
+                <input type="hidden" name="action" value={removed ? "restore" : "remove"} />
+                <button type="submit" class:list={["btn", { alert: !removed }]}>
+                    {removed ? "Restore RSVP" : "Remove RSVP"}
+                </button>
+            </form>
+
+            <div class="card neutral">
+                <h3>Referred {referred.length} {referred.length === 1 ? "person" : "people"}</h3>
+                {
+                    referred.map((r) => (
+                        <a href={`/admin/rsvp/${r.id}`}>
+                            {r.name} <span class="muted">({r.slack_id})</span>
+                        </a>
+                    ))
+                }
+            </div>
+        </aside>
+    </div>
+</AdminShell>
+
+<style>
+    .page-head .row h1 {
+        margin: 0;
+    }
+    .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        gap: 32px;
+        align-items: start;
+    }
+    @media (max-width: 900px) {
+        .layout {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+    .radios {
+        margin: 0;
+        padding: 0;
+        border: none;
+    }
+    .radios legend {
+        padding: 0;
+        margin-bottom: 4px;
+    }
+    .side {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .facts {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 16px;
+        margin: 0 0 8px;
+    }
+    .facts dt {
+        color: var(--muted);
+    }
+    .facts dd {
+        margin: 0;
+    }
+</style>

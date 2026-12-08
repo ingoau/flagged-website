@@ -44,3 +44,28 @@ All commands are run from the root of the project, from a terminal:
 ## 👀 Want to learn more?
 
 Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+
+## Cloudflare Workers + D1
+
+The site runs on Cloudflare Workers (`@astrojs/cloudflare`) and keeps RSVPs in
+the D1 database `flagged-rsvps` (binding `DB`).
+
+| Command | Action |
+| :--- | :--- |
+| `bun run db:migrate:local` | Apply `migrations/` to the local D1 database |
+| `bun run db:migrate:remote` | Apply `migrations/` to the real D1 database |
+| `bun run deploy` | Build and deploy the Worker |
+| `bun run types` | Regenerate `worker-configuration.d.ts` after changing `wrangler.jsonc` |
+
+Secrets (copy `.dev.vars.example` to `.dev.vars` locally, `wrangler secret put` in production):
+
+- `HCA_CLIENT_ID`, `HCA_CLIENT_SECRET`: Hack Club Auth app
+- `BETTER_AUTH_SECRET`: random string for signing sessions
+- `BETTER_AUTH_URL`: the site's public URL
+- `ADMIN_SLACK_IDS`: Slack IDs allowed into `/admin`, separated by commas or spaces
+
+`/admin` lists everyone who RSVP'd, with editing, soft delete (remove/restore)
+and a referrals view. Anyone not in `ADMIN_SLACK_IDS` gets a 404.
+
+`scripts/build-rsvp-import.ts` merged the old Airtable and Zite RSVPs into D1;
+see the comment at the top for the merge rules.

@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flagged-website",
+  "account_id": "9a4aeb1e13ad5c36d862416674ba4842",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-12-07",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "routes": [{ "pattern": "flagged-ysws.ingo.au", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "flagged-rsvps",
+      "database_id": "96f64f22-9305-4514-b2b9-300680a042aa",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Set with `wrangler secret put <NAME>`, or in .dev.vars for local dev.
+  //   ADMIN_SLACK_IDS: Slack IDs allowed into /admin, separated by commas or spaces
+  //   BETTER_AUTH_URL: public URL of the site, e.g. https://flagged-ysws.ingo.au
+  "secrets": {
+    "required": [
+      "HCA_CLIENT_ID",
+      "HCA_CLIENT_SECRET",
+      "BETTER_AUTH_SECRET",
+      "BETTER_AUTH_URL",
+      "ADMIN_SLACK_IDS"
+    ]
+  }
+}

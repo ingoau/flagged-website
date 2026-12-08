@@ -1,35 +1,579 @@
 ---
+// The landing page, copied from the Flagged platform's signed-out landing
+// (src/lib/components/app/Landing.svelte) with its placeholder prizes and FAQ
+// (src/lib/app/home-content.ts). The buttons go to the RSVP form and the
+// referral page instead of signing up.
 import Layout from "../layouts/Layout.astro";
-import { Content } from "./content.mdx";
-import RSVPButton from "../components/RSVPButton.astro";
-import TerminalWindow from "../components/TerminalWindow.astro";
+import Logo from "../components/Logo.astro";
+import { CODE_OF_CONDUCT_URL, FLAGGED_SLACK_URL } from "../lib/links";
 
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+const slack = `<a href="${FLAGGED_SLACK_URL}">#flagged</a>`;
+
+const PRIZES = [
+    { title: "Security keys", html: "Lock down your accounts.", icon: "key" },
+    {
+        title: "Hacking gadgets",
+        html: "Radio, NFC and hardware tools.",
+        icon: "gadget",
+    },
+    { title: "More soon", html: `Suggest one in ${slack}.`, icon: "gift" },
+] as const;
+
+const FAQ = [
+    {
+        question: "What does RSVPing do?",
+        html: "<p>It puts you on the list for Flagged. We'll message you in Slack when it starts.</p>",
+    },
+    {
+        question: "Do I have to RSVP to take part?",
+        html: "<p>No, anyone can join when it starts. RSVPing just means you hear first.</p>",
+    },
+    {
+        question: "How do referrals work?",
+        html: '<p>After you RSVP, go to <a href="/pyramid">View my referrals</a> to get your link. Anyone who RSVPs through it counts as your referral, and the page shows how many people you\'ve brought in.</p>',
+    },
+    {
+        question: "I RSVP'd on the old form. Do I need to again?",
+        html: "<p>No. RSVPs from the old form and the old website are all here. Sign in and you'll see you're already on the list.</p>",
+    },
+    { question: "Who can join?", html: "<p>Teens 18 and under. It's free.</p>" },
+    {
+        question: "How does it work?",
+        html: "<p>Hide a flag in something you make while Hackatime tracks your build time. A reviewer solves it before it goes live. Then hunt for flags in other people's challenges. Write up each solve to collect bits.</p>",
+    },
+    {
+        question: "Never done a CTF?",
+        html: `<p>Perfect. No security experience needed. Ask anything in ${slack}.</p>`,
+    },
+    {
+        question: "When does it start?",
+        html: "<p>Date to be announced in #flagged-bulletin.</p>",
+    },
+    {
+        question: "Is this legit?",
+        html: "<p>Yes. Flagged is run through Hack Club, a 501(c)(3) nonprofit.</p>",
+    },
+];
+
+const IDEAS = [
+    { title: "Web", text: "A login page you have to get around." },
+    {
+        title: "Crypto",
+        text: "A secret message encrypted by a cipher you have to crack.",
+    },
+    {
+        title: "Forensics",
+        text: "A flag hidden in an image, audio file or disk image.",
+    },
+    {
+        title: "Reverse engineering",
+        text: "Figure out how a compiled program works.",
+    },
+    { title: "OSINT", text: "A trail of clues to follow around the internet." },
+    { title: "Something else", text: "Surprise us!" },
+];
+
+const arrow =
+    '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>';
 ---
 
 <Layout>
-    <div class="prose prose-xl prose-invert mx-auto p-4">
-        <TerminalWindow
-            bodyClass="h-72 flex justify-center items-center flex-col gap-4"
-        >
-            <div class="border w-72 h-24 flex items-center justify-center">
-                Flagged Logo
-            </div>
-            <RSVPButton />
-        </TerminalWindow>
-        <div
-            class="p-2 bg-red-600/30 mt-8 border-2 border-red-500/25 not-prose"
-        >
-            Draft YSWS: This is not offical and has not been finalised—we are
-            still working on it
-        </div>
-        <div class="[&_svg]:inline">
-            <Content />
-        </div>
-        <TerminalWindow bodyClass="p-4">
-            show us you can hack responsibly, and we'll help you hack even
-            better.
-        </TerminalWindow>
+    <div class="landing">
+        <main>
+            <section class="hero">
+                <div class="wrap hero-col">
+                    <div class="notice warn draft">
+                        <div>
+                            Draft YSWS: This is not official and has not been
+                            finalised. We are still working on it.
+                        </div>
+                    </div>
+                    <h1 class="logo-h">
+                        <a href="/" aria-label="Flagged home"
+                            ><Logo height={44} /></a
+                        >
+                    </h1>
+                    <p class="deal">
+                        <span class="lead-in">You ship</span>
+                        <span class="y">CTF challenges</span> and <span
+                            class="y">solves</span
+                        >.<br /><span class="lead-in">We ship</span>
+                        <span class="w">security keys</span>, <span class="w"
+                            >hacking tools</span
+                        >&nbsp;and more.
+                    </p>
+                    <div class="hrow">
+                        <p class="sub">
+                            A Hack Club You Ship We Ship, coming soon. No
+                            experience needed.
+                        </p>
+                        <div class="ctas">
+                            <a class="btn solid big" href="/rsvp"
+                                >RSVP<Fragment set:html={arrow} /></a
+                            >
+                            <a class="btn neutral big" href="/pyramid"
+                                >View my referrals</a
+                            >
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="sec" id="ctf">
+                <div class="wrap what">
+                    <div>
+                        <h2 class="h2">What's a CTF?</h2>
+                        <p class="lead">
+                            A capture the flag (CTF) is a hacking game. Someone
+                            hides a flag (secret text) in something like a
+                            website, file or program. You have to find it.
+                        </p>
+                        <p class="lead">
+                            In Flagged you'll do both! Build challenges that hide
+                            a flag, and solve other people's to find theirs.
+                        </p>
+                    </div>
+                    <figure class="flagex">
+                        <figcaption>A flag could look like this</figcaption>
+                        <code>flag&#123;i_want_to_cheese&#125;</code>
+                    </figure>
+                </div>
+            </section>
+
+            <section class="sec" id="prizes">
+                <div class="wrap">
+                    <h2 class="h2">What you can get</h2>
+                    <div class="prizes">
+                        {
+                            PRIZES.map((p) => (
+                                <article class="prize">
+                                    <div class="img">
+                                        {p.icon === "key" && (
+                                            <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <rect x="18" y="36" width="44" height="24" />
+                                                <rect x="62" y="40" width="16" height="16" />
+                                                <path d="M66 45h8M66 51h8" />
+                                                <circle cx="34" cy="48" r="6" />
+                                            </svg>
+                                        )}
+                                        {p.icon === "gadget" && (
+                                            <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <rect x="16" y="26" width="64" height="44" />
+                                                <rect x="24" y="34" width="28" height="20" />
+                                                <circle cx="66" cy="44" r="7" />
+                                                <path d="M66 37v-3M66 54v-3M59 44h-3M76 44h-3M24 62h10M40 62h10" />
+                                            </svg>
+                                        )}
+                                        {p.icon === "gift" && (
+                                            <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <rect x="22" y="30" width="52" height="40" />
+                                                <path d="M22 42h52M48 30v40M48 30c-6-10-18-8-14 0M48 30c6-10 18-8 14 0" />
+                                            </svg>
+                                        )}
+                                    </div>
+                                    <div class="body">
+                                        <h3>{p.title}</h3>
+                                        <div class="desc" set:html={p.html} />
+                                    </div>
+                                </article>
+                            ))
+                        }
+                    </div>
+                </div>
+            </section>
+
+            <section class="sec" id="ideas">
+                <div class="wrap">
+                    <h2 class="h2">What you could build</h2>
+                    <ul class="ideas">
+                        {
+                            IDEAS.map((idea) => (
+                                <li>
+                                    <h3>{idea.title}</h3>
+                                    <p>{idea.text}</p>
+                                </li>
+                            ))
+                        }
+                    </ul>
+                </div>
+            </section>
+
+            <section class="sec" id="faq">
+                <div class="wrap">
+                    <h2 class="h2">FAQ</h2>
+                    <div class="faq">
+                        {
+                            FAQ.map((f, i) => (
+                                <details open={i === 0}>
+                                    <summary>{f.question}</summary>
+                                    <div class="answer" set:html={f.html} />
+                                </details>
+                            ))
+                        }
+                    </div>
+                    <p class="more">
+                        More questions? Ask in <a href={FLAGGED_SLACK_URL}
+                            >#flagged</a
+                        >.
+                    </p>
+                </div>
+            </section>
+
+            <section class="join">
+                <div class="wrap join-col">
+                    <h2 class="h2 big">Want in when it starts?</h2>
+                    <p class="lead">
+                        RSVP and we'll let you know in Slack when Flagged opens.
+                        Share your referral link to bring friends along.
+                    </p>
+                    <div class="ctas">
+                        <a class="btn solid big" href="/rsvp"
+                            >RSVP<Fragment set:html={arrow} /></a
+                        >
+                        <a class="btn neutral big" href="/pyramid"
+                            >View my referrals</a
+                        >
+                    </div>
+                </div>
+            </section>
+        </main>
+        <footer class="foot">
+            <span>Made with &lt;3 by Jame and inw</span>
+            <nav aria-label="Footer">
+                <a href="https://hackclub.com">Hack Club</a><a
+                    href={CODE_OF_CONDUCT_URL}>Code of conduct</a
+                >
+            </nav>
+        </footer>
     </div>
 </Layout>
+
+<style>
+    .landing {
+        --line: #1f2937;
+        --dim: rgba(246, 249, 250, 0.72);
+        --grn-border: #25a30d;
+        min-height: 100vh;
+        background: var(--background);
+        color: var(--foreground);
+        font-family: var(--font-mono);
+        font-size: 12px;
+    }
+    .wrap {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 32px;
+        box-sizing: border-box;
+    }
+    @media (max-width: 600px) {
+        .wrap {
+            padding: 0 16px;
+        }
+    }
+    .sec {
+        padding: 72px 0;
+    }
+    .h2 {
+        margin: 0 0 14px;
+        font-size: clamp(24px, 2.6vw, 34px);
+        font-weight: 500;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+    }
+    .h2.big {
+        margin: 0;
+        font-size: clamp(30px, 4vw, 52px);
+    }
+    .lead {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.7;
+        color: var(--dim);
+        max-width: 62ch;
+    }
+    .lead + .lead {
+        margin-top: 14px;
+    }
+
+    /* ---- hero */
+    .hero {
+        padding: 104px 0 96px;
+    }
+    .hero-col {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        align-items: flex-start;
+    }
+    .draft {
+        align-self: stretch;
+        font-size: 13px;
+        line-height: 1.6;
+    }
+    .logo-h {
+        margin: 0;
+    }
+    .logo-h a {
+        display: inline-block;
+    }
+    .deal {
+        margin: 16px 0 0;
+        font-size: clamp(32px, 6vw, 88px);
+        line-height: 1.25;
+        font-weight: 500;
+        letter-spacing: -0.035em;
+    }
+    .deal .lead-in {
+        color: var(--muted);
+    }
+    .deal .y {
+        background-image: linear-gradient(
+            90deg,
+            rgba(246, 249, 250, 0.45) 50%,
+            transparent 50%
+        );
+        background-size: 12px 2px;
+        background-repeat: repeat-x;
+        background-position: 0 100%;
+        padding-bottom: 2px;
+    }
+    .deal .w {
+        color: var(--background);
+        background: linear-gradient(var(--primary), var(--primary)) no-repeat 0
+            0 / 100% 100%;
+        padding: 0 0.18em;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+    }
+    .hrow {
+        align-self: stretch;
+        margin-top: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px 32px;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .sub {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.7;
+        color: var(--muted);
+    }
+    .ctas {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+    }
+    .btn.big {
+        padding: 12px 18px;
+        font-size: 14px;
+        min-height: 46px;
+        gap: 8px;
+        max-width: 100%;
+    }
+    .ctas :global(.ico) {
+        width: 14px;
+        height: 14px;
+        flex: none;
+    }
+
+    /* ---- what's a CTF */
+    .what {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 32px 64px;
+        align-items: center;
+    }
+    @media (max-width: 900px) {
+        .what {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+    .flagex {
+        margin: 0;
+        border: 1px solid var(--grn-border);
+        background: rgba(46, 204, 16, 0.06);
+        padding: 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .flagex figcaption {
+        font-size: 12px;
+        color: var(--muted);
+    }
+    .flagex code {
+        font: 400 clamp(18px, 2vw, 26px) / 1.3 var(--font-mono);
+        color: var(--primary);
+        word-break: break-all;
+        background: none;
+        padding: 0;
+        border: none;
+    }
+
+    /* ---- prizes */
+    .prizes {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+        gap: 16px;
+        margin-top: 36px;
+    }
+    .prize {
+        border: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        background: rgba(17, 24, 39, 0.1);
+    }
+    .prize .img {
+        aspect-ratio: 16 / 10;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        border-bottom: 1px solid var(--line);
+        background: #0b0f14;
+        background-image:
+            linear-gradient(rgba(31, 41, 55, 0.4) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(31, 41, 55, 0.4) 1px, transparent 1px);
+        background-size: 24px 24px;
+        color: var(--primary);
+    }
+    .prize .img svg {
+        width: 96px;
+        height: 96px;
+    }
+    .prize .body {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .prize h3,
+    .ideas h3 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 500;
+    }
+    .prize .desc,
+    .ideas p {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.7;
+        color: var(--dim);
+    }
+
+    /* ---- ideas */
+    .ideas {
+        list-style: none;
+        margin: 32px 0 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+        gap: 12px;
+    }
+    .ideas li {
+        border: 1px solid var(--line);
+        background: rgba(17, 24, 39, 0.1);
+        padding: 20px 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .ideas h3 {
+        font-size: 15px;
+        color: var(--primary);
+    }
+
+    /* ---- faq */
+    .faq {
+        max-width: 860px;
+    }
+    .faq details {
+        border-bottom: 1px solid var(--line);
+    }
+    .faq details:first-of-type {
+        border-top: 1px solid var(--line);
+    }
+    .faq summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        padding: 18px 4px;
+        min-height: 44px;
+        box-sizing: border-box;
+        font-size: 15px;
+        color: var(--foreground);
+    }
+    .faq summary::-webkit-details-marker {
+        display: none;
+    }
+    .faq summary:hover,
+    .faq details[open] summary {
+        color: var(--primary);
+    }
+    .faq summary::after {
+        content: "+";
+        color: var(--muted);
+        font-size: 18px;
+        flex: none;
+    }
+    .faq details[open] summary::after {
+        content: "−";
+        color: var(--primary);
+    }
+    .answer {
+        padding: 0 4px 18px;
+        font-size: 14px;
+        line-height: 1.7;
+        color: var(--dim);
+        max-width: 70ch;
+    }
+    .answer :global(p) {
+        margin: 0;
+    }
+    .answer :global(p + p) {
+        margin-top: 10px;
+    }
+    .more {
+        margin: 20px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+    }
+
+    /* ---- join + footer */
+    .join {
+        padding: 112px 0 120px;
+    }
+    .join-col {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        align-items: flex-start;
+    }
+    .foot {
+        padding: 28px 32px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--muted);
+    }
+    .foot nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+    }
+    .foot a {
+        color: var(--dim);
+    }
+    .foot a:hover {
+        color: var(--foreground);
+    }
+</style>

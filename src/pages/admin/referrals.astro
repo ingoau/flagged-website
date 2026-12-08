@@ -1,0 +1,80 @@
+---
+import AdminShell from "../../components/AdminShell.astro";
+import { referralLeaderboard } from "../../lib/db";
+import { slackProfileUrl } from "../../lib/format";
+import { requireAdmin } from "../../lib/session";
+export const prerender = false;
+
+const user = await requireAdmin(Astro);
+if (user instanceof Response) return user;
+
+const leaders = (await referralLeaderboard()).map((row) => ({
+    ...row,
+    referred: JSON.parse(row.referred) as {
+        id: number;
+        name: string;
+        slack_id: string;
+    }[],
+}));
+const total = leaders.reduce((sum, row) => sum + row.count, 0);
+---
+
+<AdminShell user={user} title="Referrals" active="referrals">
+    <div class="page-head"><h1>Referrals</h1></div>
+    <p class="muted">
+        {total} referred {total === 1 ? "RSVP" : "RSVPs"} from {leaders.length}
+        {leaders.length === 1 ? "referrer" : "referrers"}. Removed RSVPs aren't
+        counted.
+    </p>
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Referrer</th>
+                    <th class="num">Count</th>
+                    <th>Referred</th>
+                </tr>
+            </thead>
+            <tbody>
+                {
+                    leaders.map((row) => (
+                        <tr>
+                            <td>
+                                {row.referrer_id ? (
+                                    <a href={`/admin/rsvp/${row.referrer_id}`}>{row.referrer_name}</a>
+                                ) : (
+                                    <span class="muted" title="Hasn't RSVP'd">Not an RSVP</span>
+                                )}
+                                <div>
+                                    <a class="sub" href={slackProfileUrl(row.referrer)} target="_blank" rel="noreferrer">
+                                        {row.referrer}
+                                    </a>
+                                </div>
+                            </td>
+                            <td class="num">{row.count}</td>
+                            <td>
+                                <div class="names">
+                                    {row.referred.map((r) => (
+                                        <a href={`/admin/rsvp/${r.id}`}>{r.name}</a>
+                                    ))}
+                                </div>
+                            </td>
+                        </tr>
+                    ))
+                }
+            </tbody>
+        </table>
+    </div>
+</AdminShell>
+
+<style>
+    .names {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+    }
+    .sub {
+        font-size: 11px;
+    }
+</style>

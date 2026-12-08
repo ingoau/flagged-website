@@ -1,0 +1,68 @@
+---
+// Every page except the landing: the Flagged wordmark and who's signed in on top, then one content column.
+import Layout from "../layouts/Layout.astro";
+import Logo from "./Logo.astro";
+import type { SessionUser } from "../lib/session";
+
+interface Props {
+    title?: string;
+    user?: SessionUser | null;
+    /** Max width of the content column (px). */
+    width?: number;
+}
+
+const { title, user, width = 640 } = Astro.props;
+---
+
+<Layout title={title ? `${title} · Flagged` : undefined}>
+    <div class="shell">
+        <header class="top">
+            <a href="/" class="home" aria-label="Flagged home"><Logo height={22} /></a>
+            <slot name="nav" />
+            <div class="spacer"></div>
+            {
+                user && (
+                    <div class="who">
+                        <span class="muted">{user.name}</span>
+                        <a class="btn neutral small" href="/signout">
+                            Sign out
+                        </a>
+                    </div>
+                )
+            }
+        </header>
+        <main class="page" style={`--page-max: ${width}px`}>
+            <slot />
+        </main>
+    </div>
+</Layout>
+
+<style>
+    .shell {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+    }
+    .top {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        padding: 16px var(--page-pad);
+        border-bottom: 1px solid var(--secondary);
+    }
+    .home {
+        display: inline-flex;
+    }
+    .who {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    @media (max-width: 600px) {
+        .top,
+        .page {
+            --page-pad: 16px;
+        }
+    }
+</style>
