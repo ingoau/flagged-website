@@ -1,14 +1,22 @@
 // Same-origin proxy for PostHog, so ad blockers that block *.posthog.com don't drop events.
 // /flagpole/static/* → PostHog's asset CDN, everything else → the US ingestion API.
+//
+// uBlock's lists (EasyPrivacy) also block PostHog's *paths* on any domain, e.g. `/i/v0/e/*`, so
+// we never let the browser see that one: the remote config is rewritten to send events to
+// EVENTS_PATH instead, and this proxy maps it back upstream. (The lazy-loaded extension scripts
+// with blocked filenames are bundled in client.ts instead.)
 import type { APIRoute } from "astro";
 import { POSTHOG_API, POSTHOG_ASSETS, POSTHOG_PROXY_PATH } from "../../lib/analytics/config";
 
 export const prerender = false;
 
 const DROP = ["host", "cookie", "connection", "content-length", "accept-encoding"];
+const UPSTREAM_EVENTS_PATH = "/i/v0/e/";
+const EVENTS_PATH = "/hoist/";
 
 export const ALL: APIRoute = async ({ request, url }) => {
-  const path = url.pathname.slice(POSTHOG_PROXY_PATH.length) || "/";
+  let path = url.pathname.slice(POSTHOG_PROXY_PATH.length) || "/";
+  if (path.startsWith(EVENTS_PATH)) path = UPSTREAM_EVENTS_PATH + path.slice(EVENTS_PATH.length);
   const upstream = new URL(path + url.search, path.startsWith("/static/") ? POSTHOG_ASSETS : POSTHOG_API);
   const headers = new Headers(request.headers);
   for (const h of DROP) headers.delete(h);
@@ -23,5 +31,12 @@ export const ALL: APIRoute = async ({ request, url }) => {
   });
   const out = new Headers(res.headers);
   out.delete("set-cookie");
+
+  // Remote config (JSON from /array/<key>/config, JS from …/config.js, or inside /flags).
+  if (res.ok && (path.startsWith("/array/") || path.startsWith("/flags"))) {
+    const body = (await res.text()).replaceAll(`"${UPSTREAM_EVENTS_PATH}"`, `"${EVENTS_PATH}"`);
+    for (const h of ["content-length", "content-encoding", "etag"]) out.delete(h);
+    return new Response(body, { status: res.status, headers: out });
+  }
   return new Response(res.body, { status: res.status, headers: out });
 };

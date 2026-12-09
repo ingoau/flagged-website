@@ -1,5 +1,10 @@
 // Browser PostHog, loaded once per page from Layout.astro. Events go through our /flagpole proxy.
 import posthog from "posthog-js";
+// PostHog lazy-loads these from /static/<name>.js, and uBlock blocks those filenames on any
+// domain. Bundling them registers them up front, so posthog-js never requests them.
+// (Turning on session replay later would need "posthog-js/dist/posthog-recorder" here too.)
+import "posthog-js/dist/web-vitals-with-attribution";
+import "posthog-js/dist/dead-clicks-autocapture";
 import { POSTHOG_KEY, POSTHOG_PROXY_PATH, POSTHOG_UI } from "./config";
 
 let started = false;
