@@ -2,6 +2,8 @@
 // Every page except the landing: the Flagged wordmark and who's signed in on top, then one content column.
 import Layout from "../layouts/Layout.astro";
 import Logo from "./Logo.astro";
+import AnalyticsToggle from "./AnalyticsToggle.astro";
+import { formatPref, resolvePref } from "../lib/analytics/optout";
 import type { SessionUser } from "../lib/session";
 
 interface Props {
@@ -14,9 +16,12 @@ interface Props {
 }
 
 const { title, user, width = 640, resetAnalytics = false } = Astro.props;
+// only signed-in (so server-rendered) pages can know; static ones check the cookie in the browser
+const pref = user ? await resolvePref(Astro.request, user.slackId) : null;
+const analyticsOff = !!pref?.off;
 ---
 
-<Layout title={title ? `${title} · Flagged` : undefined} user={user} resetAnalytics={resetAnalytics}>
+<Layout title={title ? `${title} · Flagged` : undefined} user={user} resetAnalytics={resetAnalytics} analyticsPref={pref ? formatPref(pref) : undefined}>
     <div class="shell">
         <header class="top">
             <a href="/" class="home" aria-label="Flagged home"><Logo height={22} /></a>
@@ -36,6 +41,9 @@ const { title, user, width = 640, resetAnalytics = false } = Astro.props;
         <main class="page" style={`--page-max: ${width}px`}>
             <slot />
         </main>
+        <footer class="foot">
+            <AnalyticsToggle off={analyticsOff} />
+        </footer>
     </div>
 </Layout>
 
@@ -53,6 +61,12 @@ const { title, user, width = 640, resetAnalytics = false } = Astro.props;
         padding: 16px var(--page-pad);
         border-bottom: 1px solid var(--secondary);
     }
+    .page {
+        flex: 1;
+    }
+    .foot {
+        padding: 20px var(--page-pad) 28px;
+    }
     .home {
         display: inline-flex;
     }
@@ -63,7 +77,8 @@ const { title, user, width = 640, resetAnalytics = false } = Astro.props;
     }
     @media (max-width: 600px) {
         .top,
-        .page {
+        .page,
+        .foot {
             --page-pad: 16px;
         }
     }

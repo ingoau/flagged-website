@@ -1,0 +1,48 @@
+---
+// "We use analytics…" + Turn off/on. `off` is what the server knows (signed in); the browser's own
+// cookie is checked on load, since static pages can't see it.
+interface Props {
+    off?: boolean;
+}
+const { off = false } = Astro.props;
+---
+
+<p class="analytics" data-analytics-toggle data-off={off ? "" : undefined}>
+    <span class="when-on">We use analytics to see how well this is performing.</span>
+    <span class="when-off">Analytics are off.</span>
+    <button type="button" class="btn neutral small">
+        <span class="when-on">Turn off</span><span class="when-off">Turn on</span>
+    </button>
+</p>
+
+<script>
+    import { analyticsOff, setAnalyticsOff } from "../lib/analytics/client";
+    for (const el of document.querySelectorAll<HTMLElement>("[data-analytics-toggle]")) {
+        el.toggleAttribute("data-off", analyticsOff());
+        const button = el.querySelector("button")!;
+        button.addEventListener("click", async () => {
+            const off = !el.hasAttribute("data-off");
+            button.disabled = true;
+            el.toggleAttribute("data-off", off);
+            await setAnalyticsOff(off);
+            button.disabled = false;
+        });
+    }
+</script>
+
+<style>
+    .analytics {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--muted);
+    }
+    .analytics:not([data-off]) .when-off,
+    .analytics[data-off] .when-on {
+        display: none;
+    }
+</style>

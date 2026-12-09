@@ -8,12 +8,15 @@ interface Props {
     user?: { slackId: string; name: string } | null;
     /** Forget the PostHog identity (after signing out). */
     resetAnalytics?: boolean;
+    /** Their analytics switch from their account (`off.<ms>`/`on.<ms>`); static pages use the cookie. */
+    analyticsPref?: string;
 }
 
 const {
     title = "Flagged · You ship CTF challenges, we ship hacking gear",
     user,
     resetAnalytics = false,
+    analyticsPref,
 } = Astro.props;
 ---
 
@@ -28,7 +31,10 @@ const {
         <meta name="generator" content={Astro.generator} />
         <title>{title}</title>
     </head>
-    <body data-ph-id={user?.slackId} data-ph-name={user?.name} data-ph-reset={resetAnalytics ? "" : undefined}>
+    <body
+        data-ph-id={user?.slackId} data-ph-name={user?.name} data-ph-reset={resetAnalytics ? "" : undefined}
+        data-ph-pref={analyticsPref}
+    >
         <slot />
         <script>
             import { startAnalytics } from "../lib/analytics/client";

@@ -4,6 +4,7 @@
 // (src/lib/app/home-content.ts). The buttons go to the RSVP form and the
 // referral page instead of signing up.
 import Layout from "../layouts/Layout.astro";
+import AnalyticsToggle from "../components/AnalyticsToggle.astro";
 import Logo from "../components/Logo.astro";
 import { CODE_OF_CONDUCT_URL, FLAGGED_SLACK_URL } from "../lib/links";
 
@@ -238,7 +239,10 @@ const arrow =
             </section>
         </main>
         <footer class="foot">
-            <span>Made with &lt;3 by Jame and inw</span>
+            <div class="foot-left">
+                <span>Made with &lt;3 by Jame and inw</span>
+                <AnalyticsToggle />
+            </div>
             <nav aria-label="Footer">
                 <a href="https://hackclub.com">Hack Club</a><a
                     href={CODE_OF_CONDUCT_URL}>Code of conduct</a
@@ -564,6 +568,11 @@ const arrow =
         font-size: 12px;
         line-height: 1.6;
         color: var(--muted);
+    }
+    .foot-left {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
     }
     .foot nav {
         display: flex;

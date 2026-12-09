@@ -21,7 +21,7 @@ export const GET: APIRoute = async (ctx) => {
 
   const params = ctx.url.searchParams;
   if (params.get("error")) {
-    capture(user.slackId, "slack_connect_failed", { reason: "cancelled" });
+    capture(ctx.request, user.slackId, "slack_connect_failed", { reason: "cancelled" });
     return back("cancelled");
   }
   const state = params.get("state");
@@ -30,8 +30,8 @@ export const GET: APIRoute = async (ctx) => {
 
   try {
     const result = await finishConnect(user.slackId, ctx.url.origin, code);
-    if (result === "connected") capture(user.slackId, "slack_connected", { then: then ?? null });
-    else capture(user.slackId, "slack_connect_failed", { reason: result });
+    if (result === "connected") capture(ctx.request, user.slackId, "slack_connected", { then: then ?? null });
+    else capture(ctx.request, user.slackId, "slack_connect_failed", { reason: result });
     return back(result, result === "connected" ? then : undefined);
   } catch (e) {
     console.error("slack connect failed", e);

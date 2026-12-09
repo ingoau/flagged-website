@@ -12,7 +12,7 @@ export const POST: APIRoute = async (ctx) => {
   if (user instanceof Response) return user;
   try {
     await revertPfp(user.slackId);
-    capture(user.slackId, "pfp_reverted_in_slack", {}, { flagged_pfp: false });
+    capture(ctx.request, user.slackId, "pfp_reverted_in_slack", {}, { flagged_pfp: false });
     return json(200, { ok: true });
   } catch (e) {
     return errorResponse(e, "pfp revert");

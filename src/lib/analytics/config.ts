@@ -7,3 +7,5 @@ export const POSTHOG_ASSETS = "https://us-assets.i.posthog.com";
 export const POSTHOG_UI = "https://us.posthog.com";
 /** Our same-origin proxy for POSTHOG_API (see src/pages/flagpole; named so ad-block lists don't match it), so ad blockers don't drop events. */
 export const POSTHOG_PROXY_PATH = "/flagpole";
+/** The visitor's analytics switch, `off.<ms>` or `on.<ms>`. Readable by JS so static pages can check it. */
+export const ANALYTICS_PREF_COOKIE = "flagged_analytics";

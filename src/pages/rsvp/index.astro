@@ -26,6 +26,7 @@ if (Astro.request.method === "POST") {
         });
         if (!created) return Astro.redirect("/rsvp/alreadydone");
         capture(
+            Astro.request,
             user.slackId,
             "rsvp_created",
             { has_done_ctf: hasDoneCTF, referrer: referrer || null, referred: !!referrer },
@@ -33,7 +34,7 @@ if (Astro.request.method === "POST") {
         );
         // only for real Slack IDs, so a junk ?ref= never creates a PostHog person
         if (/^[UW][A-Z0-9]{6,15}$/.test(referrer) && referrer !== user.slackId) {
-            capture(referrer, "referral_signed_up", { referred_slack_id: user.slackId });
+            capture(null, referrer, "referral_signed_up", { referred_slack_id: user.slackId });
         }
     } catch (e) {
         console.error(e);

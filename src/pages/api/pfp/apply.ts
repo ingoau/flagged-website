@@ -23,7 +23,7 @@ export const POST: APIRoute = async (ctx) => {
 
   try {
     await applyPfp(user.slackId, bytes);
-    capture(user.slackId, "pfp_applied_in_slack", { source: form?.get("source") === "upload" ? "upload" : "slack" }, { flagged_pfp: true });
+    capture(ctx.request, user.slackId, "pfp_applied_in_slack", { source: form?.get("source") === "upload" ? "upload" : "slack" }, { flagged_pfp: true });
     return json(200, { ok: true });
   } catch (e) {
     return errorResponse(e, "pfp apply");
