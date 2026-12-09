@@ -1,0 +1,317 @@
+---
+// The signed-in person's dashboard: their Flagged pfp (made in the browser from their Slack photo
+// or an upload, downloadable and settable in Slack) and their referral link.
+import SiteShell from "../components/SiteShell.astro";
+import { requireUser } from "../lib/session";
+import { countReferrals, getActiveRsvp } from "../lib/db";
+import { slackConfigured } from "../lib/pfp/server";
+export const prerender = false;
+
+const user = await requireUser(Astro);
+if (user instanceof Response) return user;
+
+if (!(await getActiveRsvp(user.slackId))) {
+    return Astro.redirect("/rsvp");
+}
+
+const referred = await countReferrals(user.slackId);
+const link = `https://${Astro.url.host}/rsvp?ref=${user.slackId}`;
+const canApply = slackConfigured();
+
+const SLACK_RESULTS: Record<string, { tone: "" | "alert"; text: string }> = {
+    applied: { tone: "", text: "Done. Your new pfp is set in Slack (it can take a minute to show up everywhere)." },
+    cancelled: { tone: "alert", text: "Slack sign-in was cancelled, so your pfp wasn't changed." },
+    wrong_account: {
+        tone: "alert",
+        text: "That Slack account isn't the one you RSVP'd with. Sign in to Slack as yourself and try again.",
+    },
+    expired: { tone: "alert", text: "That took too long and your picture expired. Hit Apply in Slack again." },
+    error: { tone: "alert", text: "Slack didn't accept the change. Try again in a minute." },
+};
+const slackResult = SLACK_RESULTS[Astro.url.searchParams.get("slack") ?? ""];
+const firstName = user.name.split(/\s+/)[0] || user.name;
+---
+
+<SiteShell title="Dashboard" user={user}>
+    <div class="page-head"><h1>Hey, {firstName}</h1></div>
+
+    {
+        slackResult && (
+            <div class:list={["notice", slackResult.tone]} role="status">
+                <div>{slackResult.text}</div>
+            </div>
+        )
+    }
+
+    <section class="card pfp" data-pfp data-can-apply={canApply ? "1" : "0"}>
+        <h2>Your Flagged pfp</h2>
+        <div class="pfp-body">
+            <div class="preview" data-preview aria-live="polite">
+                <span class="placeholder muted" data-placeholder>Loading your Slack photo…</span>
+            </div>
+            <div class="side">
+                <p class="muted" data-status>
+                    We turn your Slack photo into ASCII art. Use it as your pfp to show you're in.
+                </p>
+                <div class="actions">
+                    {
+                        canApply && (
+                            <button type="button" class="btn solid" data-apply disabled>
+                                Apply in Slack
+                            </button>
+                        )
+                    }
+                    <button type="button" class:list={["btn", canApply ? "neutral" : "solid"]} data-download disabled>
+                        Download PNG
+                    </button>
+                </div>
+                <div class="actions">
+                    <button type="button" class="btn neutral small" data-upload-btn>Upload a picture</button>
+                    <input type="file" accept="image/*" data-upload hidden />
+                    <button type="button" class="btn neutral small" data-use-slack hidden>Use my Slack photo</button>
+                </div>
+                <p class="muted fine">
+                    Uploads stay in your browser. Nothing is sent anywhere unless you apply it in Slack.
+                </p>
+                <div class="notice alert" role="alert" data-error hidden><div></div></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card referrals">
+        <h2>Your referrals</h2>
+        <div class="stat">
+            <span class="value">{referred}</span>
+            <span class="label">
+                {referred === 1 ? "person has" : "people have"} RSVP'd with your link
+            </span>
+        </div>
+        <div class="field">
+            <label for="link">Your referral link</label>
+            <div class="copy">
+                <input id="link" class="input" readonly value={link} />
+                <button type="button" class="btn solid" data-copy={link}>Copy</button>
+            </div>
+            <span class="hint">Anyone who RSVPs through it counts as your referral.</span>
+        </div>
+    </section>
+</SiteShell>
+
+<style>
+    /* .btn and .notice set display, which would beat the hidden attribute */
+    .pfp [hidden] {
+        display: none;
+    }
+    section.card {
+        gap: 14px;
+        padding: 16px;
+    }
+    .pfp-body {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        gap: 20px;
+        align-items: start;
+    }
+    .preview {
+        width: 240px;
+        aspect-ratio: 1;
+        background: var(--background);
+        border: 1px solid var(--secondary);
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+    }
+    .preview :global(svg) {
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+    .preview.busy :global(svg) {
+        opacity: 0.4;
+    }
+    .placeholder {
+        font-size: 12px;
+        padding: 16px;
+        text-align: center;
+    }
+    .side {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 0;
+    }
+    .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .fine {
+        font-size: 11px;
+    }
+    .referrals .stat {
+        padding: 0;
+    }
+    .copy {
+        display: flex;
+        gap: 8px;
+    }
+    .copy .input {
+        flex: 1;
+        min-width: 0;
+    }
+    @media (max-width: 560px) {
+        .pfp-body {
+            grid-template-columns: 1fr;
+        }
+        .preview {
+            width: 100%;
+            max-width: 320px;
+        }
+    }
+</style>
+
+<script>
+    import { MAX_UPLOAD_BYTES, prepare, rasterize, usePageFont, type Prepared } from "../lib/pfp/browser";
+
+    // ---- referral link copy
+    for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+        btn.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(btn.dataset.copy ?? "");
+                btn.textContent = "Copied";
+            } catch {
+                document.querySelector<HTMLInputElement>("#link")?.select();
+            }
+        });
+    }
+
+    // ---- pfp
+    const root = document.querySelector<HTMLElement>("[data-pfp]")!;
+    const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel);
+    const preview = $<HTMLDivElement>("[data-preview]")!;
+    const status = $<HTMLParagraphElement>("[data-status]")!;
+    const errorBox = $<HTMLDivElement>("[data-error]")!;
+    const applyBtn = $<HTMLButtonElement>("[data-apply]");
+    const downloadBtn = $<HTMLButtonElement>("[data-download]")!;
+    const uploadInput = $<HTMLInputElement>("[data-upload]")!;
+    const useSlackBtn = $<HTMLButtonElement>("[data-use-slack]")!;
+
+    type Current = Prepared & { originalKey: string | null };
+    let current: Current | null = null;
+    let png: Promise<Blob> | null = null;
+    let busy = false;
+
+    const setBusy = (b: boolean) => {
+        busy = b;
+        preview.classList.toggle("busy", b);
+        downloadBtn.disabled = b || !current;
+        if (applyBtn) applyBtn.disabled = b || !current;
+    };
+    const showError = (msg: string | null) => {
+        errorBox.hidden = !msg;
+        errorBox.querySelector("div")!.textContent = msg ?? "";
+    };
+
+    async function load(photo: Blob, originalKey: string | null, statusText: string) {
+        setBusy(true);
+        showError(null);
+        try {
+            const prepared = await prepare(photo);
+            current = { ...prepared, originalKey };
+            png = null;
+            preview.innerHTML = prepared.svg;
+            status.textContent = statusText;
+        } catch (e) {
+            showError(e instanceof Error ? e.message : "Something went wrong making your pfp.");
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function loadSlack() {
+        useSlackBtn.hidden = true;
+        setBusy(true);
+        let res: Response;
+        try {
+            res = await fetch("/api/pfp/photo", { credentials: "same-origin" });
+        } catch {
+            res = new Response(null, { status: 599 });
+        }
+        if (!res.ok) {
+            const msg = await res
+                .json()
+                .then((b: { error?: string }) => b.error)
+                .catch(() => null);
+            preview.innerHTML = `<span class="placeholder muted">No Slack photo yet. Upload a picture instead.</span>`;
+            showError(msg ?? "Couldn't load your Slack photo. Upload a picture instead.");
+            setBusy(false);
+            return;
+        }
+        const wearing = res.headers.get("x-pfp-wearing") === "1";
+        await load(
+            await res.blob(),
+            res.headers.get("x-pfp-key") || null,
+            wearing
+                ? "You're wearing your Flagged pfp in Slack. This is made from the photo you had before."
+                : "Made from your Slack photo.",
+        );
+    }
+
+    const renderPng = () => (png ??= rasterize(current!.svg, 1024));
+
+    downloadBtn.addEventListener("click", async () => {
+        if (!current || busy) return;
+        setBusy(true);
+        try {
+            const blob = await renderPng();
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "flagged-pfp.png";
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+        } catch {
+            showError("Couldn't make the PNG. Try another browser?");
+        } finally {
+            setBusy(false);
+        }
+    });
+
+    applyBtn?.addEventListener("click", async () => {
+        if (!current || busy) return;
+        setBusy(true);
+        showError(null);
+        try {
+            const form = new FormData();
+            form.set("png", await renderPng(), "pfp.png");
+            form.set("original", current.framedJpeg, "original.jpg");
+            if (current.originalKey) form.set("originalKey", current.originalKey);
+            const res = await fetch("/api/pfp/apply", { method: "POST", body: form, credentials: "same-origin" });
+            const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+            if (!res.ok || !body.url) throw new Error(body.error ?? "Couldn't start the Slack sign-in.");
+            applyBtn.textContent = "Opening Slack…";
+            location.href = body.url;
+        } catch (e) {
+            showError(e instanceof Error ? e.message : "Couldn't start the Slack sign-in.");
+            setBusy(false);
+        }
+    });
+
+    uploadInput.addEventListener("change", async () => {
+        const file = uploadInput.files?.[0];
+        uploadInput.value = "";
+        if (!file) return;
+        if (file.size > MAX_UPLOAD_BYTES) {
+            showError("That file is over 15 MB. Pick a smaller one.");
+            return;
+        }
+        await load(file, null, "Made from your upload.");
+        useSlackBtn.hidden = false;
+    });
+    $<HTMLButtonElement>("[data-upload-btn]")!.addEventListener("click", () => uploadInput.click());
+    useSlackBtn.addEventListener("click", () => void loadSlack());
+
+    usePageFont();
+    // drop the ?slack= result from the address bar so a reload doesn't show it again
+    if (new URL(location.href).searchParams.has("slack")) history.replaceState(null, "", "/dashboard");
+    void loadSlack();
+</script>

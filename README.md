@@ -63,6 +63,16 @@ Secrets (copy `.dev.vars.example` to `.dev.vars` locally, `wrangler secret put` 
 - `BETTER_AUTH_SECRET`: random string for signing sessions
 - `BETTER_AUTH_URL`: the site's public URL
 - `ADMIN_SLACK_IDS`: Slack IDs allowed into `/admin`, separated by commas or spaces
+- `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`: Slack app for "Apply in Slack" on the
+  dashboard (user scope `users.profile:write` only, redirect URL `<site>/slack/callback`).
+  Set either to an empty string to hide the button.
+
+`/dashboard` is the page people land on after they RSVP. It makes their Flagged
+pfp in the browser (the platform's ASCII style, copied into `src/lib/pfp/`) from
+their Slack photo (fetched through Cachet) or an uploaded picture, lets them
+download it or set it in Slack, and shows their referral count and link.
+"Apply in Slack" parks the picture in the `pfps` table, sends them through Slack
+sign-in, sets the photo in `/slack/callback` and revokes the token straight away.
 
 `/admin` lists everyone who RSVP'd, with editing, soft delete (remove/restore)
 and a referrals view. Anyone not in `ADMIN_SLACK_IDS` gets a 404.

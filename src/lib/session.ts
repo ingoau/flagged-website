@@ -25,7 +25,9 @@ export function applySetCookie(Astro: AstroGlobal, headers: Headers) {
   }
 }
 
-export async function getUser(Astro: AstroGlobal): Promise<SessionUser | null> {
+export async function getUser(
+  Astro: Pick<AstroGlobal, "request">,
+): Promise<SessionUser | null> {
   const session = await getAuth().api.getSession({
     headers: Astro.request.headers,
   });
