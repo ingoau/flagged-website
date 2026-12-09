@@ -123,13 +123,13 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
         padding: 16px;
     }
     .pfp-body {
-        display: grid;
-        grid-template-columns: 240px 1fr;
-        gap: 20px;
-        align-items: start;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
     }
     .preview {
-        width: 240px;
+        width: min(320px, 100%);
         aspect-ratio: 1;
         background: var(--background);
         border: 1px solid var(--secondary);
@@ -153,12 +153,16 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     .side {
         display: flex;
         flex-direction: column;
+        align-items: center;
         gap: 12px;
         min-width: 0;
+        width: 100%;
+        text-align: center;
     }
     .actions {
         display: flex;
         flex-wrap: wrap;
+        justify-content: center;
         gap: 8px;
     }
     .status {
@@ -168,6 +172,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     .links {
         display: flex;
         flex-wrap: wrap;
+        justify-content: center;
         gap: 6px 16px;
         font-size: 12px;
     }
@@ -194,15 +199,6 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     .copy .input {
         flex: 1;
         min-width: 0;
-    }
-    @media (max-width: 560px) {
-        .pfp-body {
-            grid-template-columns: 1fr;
-        }
-        .preview {
-            width: 100%;
-            max-width: 320px;
-        }
     }
 </style>
 
