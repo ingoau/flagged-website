@@ -5,7 +5,7 @@
 import SiteShell from "../components/SiteShell.astro";
 import { requireUser } from "../lib/session";
 import { countReferrals, getActiveRsvp } from "../lib/db";
-import { canRevert, isConnected, slackConfigured } from "../lib/pfp/server";
+import { isConnected, slackConfigured } from "../lib/pfp/server";
 export const prerender = false;
 
 const user = await requireUser(Astro);
@@ -15,11 +15,7 @@ if (!(await getActiveRsvp(user.slackId))) {
     return Astro.redirect("/rsvp");
 }
 
-const [referred, connected, revertable] = await Promise.all([
-    countReferrals(user.slackId),
-    isConnected(user.slackId),
-    canRevert(user.slackId),
-]);
+const [referred, connected] = await Promise.all([countReferrals(user.slackId), isConnected(user.slackId)]);
 const link = `https://${Astro.url.host}/rsvp?ref=${user.slackId}`;
 const slack = slackConfigured();
 
@@ -63,7 +59,6 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
                 <span class="placeholder muted">Loading…</span>
             </div>
             <div class="side">
-                <p class="muted status" data-status hidden></p>
                 <div class="actions">
                     {
                         slack && (
@@ -81,8 +76,8 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
                     <input type="file" accept="image/*" data-upload hidden />
                     <button type="button" class="linkish" data-use-slack hidden>Use my Slack photo</button>
                     {
-                        slack && revertable && (
-                            <button type="button" class="linkish" data-revert>
+                        slack && (
+                            <button type="button" class="linkish" data-revert hidden>
                                 Switch back
                             </button>
                         )
@@ -165,10 +160,6 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
         justify-content: center;
         gap: 8px;
     }
-    .status {
-        font-size: 12px;
-        margin: 0;
-    }
     .links {
         display: flex;
         flex-wrap: wrap;
@@ -221,7 +212,6 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     const root = document.querySelector<HTMLElement>("[data-pfp]")!;
     const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel);
     const preview = $<HTMLDivElement>("[data-preview]")!;
-    const status = $<HTMLParagraphElement>("[data-status]")!;
     const errorBox = $<HTMLDivElement>("[data-error]")!;
     const applyBtn = $<HTMLButtonElement>("[data-apply]");
     const revertBtn = $<HTMLButtonElement>("[data-revert]");
@@ -249,7 +239,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     const errorOf = async (res: Response) =>
         (await res.json().catch(() => ({}))) as { error?: string; code?: string };
 
-    async function load(photo: Blob, kind: Kind, statusText = "") {
+    async function load(photo: Blob, kind: Kind) {
         setBusy(true);
         showError(null);
         try {
@@ -257,8 +247,6 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             current = { ...prepared, kind };
             png = null;
             preview.innerHTML = prepared.svg;
-            status.textContent = statusText;
-            status.hidden = !statusText;
             useSlackBtn.hidden = kind !== "upload";
         } catch (e) {
             showError(e instanceof Error ? e.message : "Something went wrong making your pfp.");
@@ -281,12 +269,10 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             setBusy(false);
             return;
         }
-        const wearing = res.headers.get("x-pfp-wearing") === "1";
-        await load(
-            await res.blob(),
-            "slack",
-            wearing ? "Made from your photo before this one." : "",
-        );
+        // "Switch back" only while they still wear the pfp we set: if they changed their photo
+        // themselves since, that new photo is what they'd want to keep.
+        if (revertBtn) revertBtn.hidden = res.headers.get("x-pfp-wearing") !== "1";
+        await load(await res.blob(), "slack");
     }
 
     // The photo survives the trip through Slack's sign-in in this tab's storage (never uploaded).

@@ -274,6 +274,11 @@ export async function revertPfp(slackId: string): Promise<void> {
   const row = await getRow(slackId);
   if (!row?.original) throw new PfpError("There's no earlier photo saved to switch back to.", "no_original");
   await withToken(slackId, row, async (call) => {
+    // Only while they still wear our pfp: a photo they set themselves since is theirs to keep.
+    const currentUrl = photoUrl((await call("users.profile.get", { method: "GET" })).profile);
+    if (!isWearing(row, currentUrl ? avatarKey(currentUrl) : null)) {
+      throw new PfpError("You've changed your Slack photo since, so there's nothing to switch back to.", "no_original");
+    }
     const form = new FormData();
     form.set("image", new Blob([bytesOf(row.original!)], { type: "image/jpeg" }), "original.jpg");
     await call("users.setPhoto", { method: "POST", body: form });
@@ -288,15 +293,6 @@ export async function disconnect(slackId: string): Promise<void> {
   const token = row?.token ? await decrypt(row.token) : null;
   if (token) await revoke(token);
   if (row) await upsert(slackId, { token: null, connected_at: null });
-}
-
-/** Whether they have a saved original to go back to (and so a Revert button). */
-export async function canRevert(slackId: string): Promise<boolean> {
-  const row = await db()
-    .prepare("SELECT original IS NOT NULL AS has, applied_key FROM pfps WHERE slack_id = ?")
-    .bind(slackId)
-    .first<{ has: number; applied_key: string | null }>();
-  return !!row?.has && !!row.applied_key;
 }
 
 // ---------------------------------------------------------------- connecting
