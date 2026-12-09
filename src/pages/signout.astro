@@ -12,7 +12,7 @@ const { headers, response } = await getAuth().api.signOut({
 applySetCookie(Astro, headers);
 ---
 
-<SiteShell title="Signed out">
+<SiteShell title="Signed out" resetAnalytics>
     <div class="page-head"><h1>Signed out</h1></div>
     <div class="row"><a class="btn neutral" href="/">Home</a></div>
 </SiteShell>

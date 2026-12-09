@@ -195,6 +195,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
 
 <script>
     import { MAX_UPLOAD_BYTES, prepare, rasterize, usePageFont, type Prepared } from "../lib/pfp/browser";
+    import { track } from "../lib/analytics/client";
 
     // ---- referral link copy
     for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
@@ -202,6 +203,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             try {
                 await navigator.clipboard.writeText(btn.dataset.copy ?? "");
                 btn.textContent = "Copied";
+                track("referral_link_copied");
             } catch {
                 document.querySelector<HTMLInputElement>("[data-link]")?.select();
             }
@@ -246,6 +248,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             const prepared = await prepare(photo);
             current = { ...prepared, kind };
             png = null;
+            track("pfp_generated", { source: kind });
             preview.innerHTML = prepared.svg;
             useSlackBtn.hidden = kind !== "upload";
         } catch (e) {
@@ -265,6 +268,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
         }
         if (!res.ok) {
             preview.innerHTML = `<span class="placeholder muted">No Slack photo found</span>`;
+            track("pfp_slack_photo_unavailable", { status: res.status });
             showError((await errorOf(res)).error ?? "Couldn't load your Slack photo. Upload a picture instead.");
             setBusy(false);
             return;
@@ -319,6 +323,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     /** `justConnected`: the automatic Apply after Slack sign-in; never send them back to Slack from it. */
     async function apply(justConnected = false) {
         if (!current || busy) return;
+        track("pfp_apply_clicked", { source: current.kind, connected, automatic: justConnected });
         if (!connected && !justConnected) {
             await stash();
             return connectThen("apply");
@@ -329,6 +334,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
         try {
             const form = new FormData();
             form.set("png", await renderPng(), "pfp.png");
+            form.set("source", current.kind);
             const res = await fetch("/api/pfp/apply", { method: "POST", body: form, credentials: "same-origin" });
             if (res.ok) {
                 location.href = "/dashboard?slack=applied";
@@ -379,6 +385,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             a.href = URL.createObjectURL(blob);
             a.download = "flagged-pfp.png";
             a.click();
+            track("pfp_downloaded", { source: current?.kind });
             setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
         } catch {
             showError("Couldn't make the PNG. Try another browser?");

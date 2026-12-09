@@ -76,6 +76,14 @@ user token is kept encrypted in the `pfps` table, so Apply, "Switch back" (to th
 Slack photo they had before, saved when they apply) and Disconnect are one click.
 Uploads never leave the browser.
 
+Analytics go to PostHog (US cloud, key in `src/lib/analytics/config.ts`) through
+the same-origin proxy `/flagpole`, so ad blockers don't drop them. Signed-in people
+are identified by their Slack ID. Browser events: `pfp_generated`, `pfp_downloaded`,
+`pfp_apply_clicked`, `pfp_slack_photo_unavailable`, `referral_link_copied`, plus
+pageviews and autocapture. Server events: `rsvp_created`, `referral_signed_up` (on
+the referrer), `slack_connected`, `slack_connect_failed`, `pfp_applied_in_slack`,
+`pfp_reverted_in_slack`, `slack_disconnected`.
+
 `/admin` lists everyone who RSVP'd, with editing, soft delete (remove/restore)
 and a referrals view. Anyone not in `ADMIN_SLACK_IDS` gets a 404.
 

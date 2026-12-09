@@ -3,6 +3,7 @@
 import type { APIRoute } from "astro";
 import { SLACK_STATE_COOKIE, SLACK_THEN_COOKIE, finishConnect, slackConfigured } from "../../lib/pfp/server";
 import { getUser } from "../../lib/session";
+import { capture } from "../../lib/analytics/server";
 
 export const prerender = false;
 
@@ -19,13 +20,18 @@ export const GET: APIRoute = async (ctx) => {
   if (!user) return ctx.redirect("/dashboard");
 
   const params = ctx.url.searchParams;
-  if (params.get("error")) return back("cancelled");
+  if (params.get("error")) {
+    capture(user.slackId, "slack_connect_failed", { reason: "cancelled" });
+    return back("cancelled");
+  }
   const state = params.get("state");
   const code = params.get("code");
   if (!expected || !state || state !== expected || !code) return back("expired");
 
   try {
     const result = await finishConnect(user.slackId, ctx.url.origin, code);
+    if (result === "connected") capture(user.slackId, "slack_connected", { then: then ?? null });
+    else capture(user.slackId, "slack_connect_failed", { reason: result });
     return back(result, result === "connected" ? then : undefined);
   } catch (e) {
     console.error("slack connect failed", e);

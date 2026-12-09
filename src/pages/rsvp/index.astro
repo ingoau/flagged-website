@@ -2,6 +2,7 @@
 import SiteShell from "../../components/SiteShell.astro";
 import { requireUser } from "../../lib/session";
 import { createRsvp, getActiveRsvp } from "../../lib/db";
+import { capture } from "../../lib/analytics/server";
 export const prerender = false;
 
 const user = await requireUser(Astro);
@@ -24,6 +25,16 @@ if (Astro.request.method === "POST") {
             referrer: referrer || null,
         });
         if (!created) return Astro.redirect("/rsvp/alreadydone");
+        capture(
+            user.slackId,
+            "rsvp_created",
+            { has_done_ctf: hasDoneCTF, referrer: referrer || null, referred: !!referrer },
+            { name: user.name, slack_id: user.slackId, rsvped: true },
+        );
+        // only for real Slack IDs, so a junk ?ref= never creates a PostHog person
+        if (/^[UW][A-Z0-9]{6,15}$/.test(referrer) && referrer !== user.slackId) {
+            capture(referrer, "referral_signed_up", { referred_slack_id: user.slackId });
+        }
     } catch (e) {
         console.error(e);
         return Astro.redirect("/rsvp/error");

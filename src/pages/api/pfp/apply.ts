@@ -2,6 +2,7 @@
 import type { APIRoute } from "astro";
 import { errorResponse, json, rsvpUser } from "../../../lib/pfp/api";
 import { MAX_PNG_BYTES, applyPfp, slackConfigured } from "../../../lib/pfp/server";
+import { capture } from "../../../lib/analytics/server";
 
 export const prerender = false;
 
@@ -22,6 +23,7 @@ export const POST: APIRoute = async (ctx) => {
 
   try {
     await applyPfp(user.slackId, bytes);
+    capture(user.slackId, "pfp_applied_in_slack", { source: form?.get("source") === "upload" ? "upload" : "slack" }, { flagged_pfp: true });
     return json(200, { ok: true });
   } catch (e) {
     return errorResponse(e, "pfp apply");

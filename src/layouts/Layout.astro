@@ -4,10 +4,17 @@ import "../styles/global.css";
 
 interface Props {
     title?: string;
+    /** The signed-in person: PostHog identifies them by Slack ID. */
+    user?: { slackId: string; name: string } | null;
+    /** Forget the PostHog identity (after signing out). */
+    resetAnalytics?: boolean;
 }
 
-const { title = "Flagged · You ship CTF challenges, we ship hacking gear" } =
-    Astro.props;
+const {
+    title = "Flagged · You ship CTF challenges, we ship hacking gear",
+    user,
+    resetAnalytics = false,
+} = Astro.props;
 ---
 
 <!doctype html>
@@ -21,7 +28,11 @@ const { title = "Flagged · You ship CTF challenges, we ship hacking gear" } =
         <meta name="generator" content={Astro.generator} />
         <title>{title}</title>
     </head>
-    <body>
+    <body data-ph-id={user?.slackId} data-ph-name={user?.name} data-ph-reset={resetAnalytics ? "" : undefined}>
         <slot />
+        <script>
+            import { startAnalytics } from "../lib/analytics/client";
+            startAnalytics();
+        </script>
     </body>
 </html>
