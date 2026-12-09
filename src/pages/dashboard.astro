@@ -1,10 +1,11 @@
 ---
 // The signed-in person's dashboard: their Flagged pfp (made in the browser from their Slack photo
-// or an upload, downloadable and settable in Slack) and their referral link.
+// or an upload; downloadable, and settable or revertible in Slack in one click once connected)
+// and their referral link.
 import SiteShell from "../components/SiteShell.astro";
 import { requireUser } from "../lib/session";
 import { countReferrals, getActiveRsvp } from "../lib/db";
-import { slackConfigured } from "../lib/pfp/server";
+import { canRevert, isConnected, slackConfigured } from "../lib/pfp/server";
 export const prerender = false;
 
 const user = await requireUser(Astro);
@@ -14,19 +15,26 @@ if (!(await getActiveRsvp(user.slackId))) {
     return Astro.redirect("/rsvp");
 }
 
-const referred = await countReferrals(user.slackId);
+const [referred, connected, revertable] = await Promise.all([
+    countReferrals(user.slackId),
+    isConnected(user.slackId),
+    canRevert(user.slackId),
+]);
 const link = `https://${Astro.url.host}/rsvp?ref=${user.slackId}`;
-const canApply = slackConfigured();
+const slack = slackConfigured();
 
 const SLACK_RESULTS: Record<string, { tone: "" | "alert"; text: string }> = {
-    applied: { tone: "", text: "Done. Your new pfp is set in Slack (it can take a minute to show up everywhere)." },
-    cancelled: { tone: "alert", text: "Slack sign-in was cancelled, so your pfp wasn't changed." },
+    applied: { tone: "", text: "Done. Your new pfp is set in Slack. It can take a minute to show up everywhere." },
+    reverted: { tone: "", text: "Switched back. Your old photo is set in Slack again." },
+    connected: { tone: "", text: "Slack connected." },
+    disconnected: { tone: "", text: "Slack disconnected." },
+    cancelled: { tone: "alert", text: "Slack sign-in was cancelled, so nothing changed." },
     wrong_account: {
         tone: "alert",
         text: "That Slack account isn't the one you RSVP'd with. Sign in to Slack as yourself and try again.",
     },
-    expired: { tone: "alert", text: "That took too long and your picture expired. Hit Apply in Slack again." },
-    error: { tone: "alert", text: "Slack didn't accept the change. Try again in a minute." },
+    expired: { tone: "alert", text: "That sign-in took too long. Try again." },
+    error: { tone: "alert", text: "Slack didn't accept that. Try again in a minute." },
 };
 const slackResult = SLACK_RESULTS[Astro.url.searchParams.get("slack") ?? ""];
 const firstName = user.name.split(/\s+/)[0] || user.name;
@@ -37,31 +45,34 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
 
     {
         slackResult && (
-            <div class:list={["notice", slackResult.tone]} role="status">
+            <div class:list={["notice", slackResult.tone]} role="status" data-result>
                 <div>{slackResult.text}</div>
             </div>
         )
     }
 
-    <section class="card pfp" data-pfp data-can-apply={canApply ? "1" : "0"}>
+    <section
+        class="card pfp"
+        data-pfp
+        data-slack={slack ? "1" : "0"}
+        data-connected={connected ? "1" : "0"}
+    >
         <h2>Your Flagged pfp</h2>
         <div class="pfp-body">
             <div class="preview" data-preview aria-live="polite">
-                <span class="placeholder muted" data-placeholder>Loading your Slack photo…</span>
+                <span class="placeholder muted">Loading your Slack photo…</span>
             </div>
             <div class="side">
-                <p class="muted" data-status>
-                    We turn your Slack photo into ASCII art. Use it as your pfp to show you're in.
-                </p>
+                <p class="muted" data-status>We turn your Slack photo into ASCII art.</p>
                 <div class="actions">
                     {
-                        canApply && (
+                        slack && (
                             <button type="button" class="btn solid" data-apply disabled>
                                 Apply in Slack
                             </button>
                         )
                     }
-                    <button type="button" class:list={["btn", canApply ? "neutral" : "solid"]} data-download disabled>
+                    <button type="button" class:list={["btn", slack ? "neutral" : "solid"]} data-download disabled>
                         Download PNG
                     </button>
                 </div>
@@ -69,9 +80,34 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
                     <button type="button" class="btn neutral small" data-upload-btn>Upload a picture</button>
                     <input type="file" accept="image/*" data-upload hidden />
                     <button type="button" class="btn neutral small" data-use-slack hidden>Use my Slack photo</button>
+                    {
+                        slack && revertable && (
+                            <button type="button" class="btn neutral small" data-revert>
+                                Switch back to my old photo
+                            </button>
+                        )
+                    }
                 </div>
+                {
+                    slack && (
+                        <p class="muted fine slack-line">
+                            {connected ? (
+                                <>
+                                    <span>Slack connected.</span>
+                                    <button type="button" class="linkish" data-disconnect>
+                                        Disconnect
+                                    </button>
+                                </>
+                            ) : (
+                                <span>Disconnect any time.</span>
+                            )}
+                        </p>
+                    )
+                }
                 <p class="muted fine">
-                    Uploads stay in your browser. Nothing is sent anywhere unless you apply it in Slack.
+                    Uploads stay in your browser.{
+                        slack && " When you apply in Slack, we keep your previous Slack photo so you can switch back."
+                    }
                 </p>
                 <div class="notice alert" role="alert" data-error hidden><div></div></div>
             </div>
@@ -129,7 +165,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     .preview.busy :global(svg) {
         opacity: 0.4;
     }
-    .placeholder {
+    .preview :global(.placeholder) {
         font-size: 12px;
         padding: 16px;
         text-align: center;
@@ -147,6 +183,25 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     }
     .fine {
         font-size: 11px;
+        margin: 0;
+    }
+    .slack-line {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+    }
+    .linkish {
+        background: none;
+        border: 0;
+        padding: 0;
+        font: inherit;
+        color: var(--muted);
+        text-decoration: underline;
+        cursor: pointer;
+    }
+    .linkish:hover,
+    .linkish:focus-visible {
+        color: var(--foreground);
     }
     .referrals .stat {
         padding: 0;
@@ -192,12 +247,14 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     const status = $<HTMLParagraphElement>("[data-status]")!;
     const errorBox = $<HTMLDivElement>("[data-error]")!;
     const applyBtn = $<HTMLButtonElement>("[data-apply]");
+    const revertBtn = $<HTMLButtonElement>("[data-revert]");
     const downloadBtn = $<HTMLButtonElement>("[data-download]")!;
     const uploadInput = $<HTMLInputElement>("[data-upload]")!;
     const useSlackBtn = $<HTMLButtonElement>("[data-use-slack]")!;
+    let connected = root.dataset.connected === "1";
 
-    type Current = Prepared & { originalKey: string | null };
-    let current: Current | null = null;
+    type Kind = "slack" | "upload";
+    let current: (Prepared & { kind: Kind }) | null = null;
     let png: Promise<Blob> | null = null;
     let busy = false;
 
@@ -206,21 +263,30 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
         preview.classList.toggle("busy", b);
         downloadBtn.disabled = b || !current;
         if (applyBtn) applyBtn.disabled = b || !current;
+        if (revertBtn) revertBtn.disabled = b;
     };
     const showError = (msg: string | null) => {
         errorBox.hidden = !msg;
         errorBox.querySelector("div")!.textContent = msg ?? "";
     };
+    const errorOf = async (res: Response) =>
+        (await res.json().catch(() => ({}))) as { error?: string; code?: string };
 
-    async function load(photo: Blob, originalKey: string | null, statusText: string) {
+    const STATUS: Record<Kind, string> = {
+        slack: "Made from your Slack photo.",
+        upload: "Made from your upload.",
+    };
+
+    async function load(photo: Blob, kind: Kind, statusText = STATUS[kind]) {
         setBusy(true);
         showError(null);
         try {
             const prepared = await prepare(photo);
-            current = { ...prepared, originalKey };
+            current = { ...prepared, kind };
             png = null;
             preview.innerHTML = prepared.svg;
             status.textContent = statusText;
+            useSlackBtn.hidden = kind !== "upload";
         } catch (e) {
             showError(e instanceof Error ? e.message : "Something went wrong making your pfp.");
         } finally {
@@ -229,7 +295,6 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     }
 
     async function loadSlack() {
-        useSlackBtn.hidden = true;
         setBusy(true);
         let res: Response;
         try {
@@ -238,26 +303,113 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             res = new Response(null, { status: 599 });
         }
         if (!res.ok) {
-            const msg = await res
-                .json()
-                .then((b: { error?: string }) => b.error)
-                .catch(() => null);
             preview.innerHTML = `<span class="placeholder muted">No Slack photo yet. Upload a picture instead.</span>`;
-            showError(msg ?? "Couldn't load your Slack photo. Upload a picture instead.");
+            showError((await errorOf(res)).error ?? "Couldn't load your Slack photo. Upload a picture instead.");
             setBusy(false);
             return;
         }
         const wearing = res.headers.get("x-pfp-wearing") === "1";
         await load(
             await res.blob(),
-            res.headers.get("x-pfp-key") || null,
-            wearing
-                ? "You're wearing your Flagged pfp in Slack. This is made from the photo you had before."
-                : "Made from your Slack photo.",
+            "slack",
+            wearing ? "You're wearing your Flagged pfp. This one is made from the photo you had before." : STATUS.slack,
         );
     }
 
+    // The photo survives the trip through Slack's sign-in in this tab's storage (never uploaded).
+    const STASH = "flagged-pfp-source";
+    function stash() {
+        if (!current) return Promise.resolve();
+        return new Promise<void>((resolve) => {
+            const fr = new FileReader();
+            fr.onload = () => {
+                try {
+                    sessionStorage.setItem(STASH, JSON.stringify({ kind: current!.kind, data: fr.result }));
+                } catch {
+                    // storage full or blocked: they'll get their Slack photo back instead
+                }
+                resolve();
+            };
+            fr.onerror = () => resolve();
+            fr.readAsDataURL(current!.framedJpeg);
+        });
+    }
+    async function unstash(): Promise<boolean> {
+        let raw: string | null = null;
+        try {
+            raw = sessionStorage.getItem(STASH);
+            sessionStorage.removeItem(STASH);
+        } catch {
+            return false;
+        }
+        if (!raw) return false;
+        try {
+            const { kind, data } = JSON.parse(raw) as { kind: Kind; data: string };
+            await load(await (await fetch(data)).blob(), kind);
+            return !!current;
+        } catch {
+            return false;
+        }
+    }
+
+    const connectThen = (then: "apply" | "revert") => {
+        location.href = `/slack/connect?then=${then}`;
+    };
     const renderPng = () => (png ??= rasterize(current!.svg, 1024));
+
+    /** `justConnected`: the automatic Apply after Slack sign-in; never send them back to Slack from it. */
+    async function apply(justConnected = false) {
+        if (!current || busy) return;
+        if (!connected && !justConnected) {
+            await stash();
+            return connectThen("apply");
+        }
+        setBusy(true);
+        showError(null);
+        applyBtn!.textContent = "Applying…";
+        try {
+            const form = new FormData();
+            form.set("png", await renderPng(), "pfp.png");
+            const res = await fetch("/api/pfp/apply", { method: "POST", body: form, credentials: "same-origin" });
+            if (res.ok) {
+                location.href = "/dashboard?slack=applied";
+                return;
+            }
+            const err = await errorOf(res);
+            if (err.code === "not_connected" && !justConnected) {
+                connected = false;
+                await stash();
+                return connectThen("apply");
+            }
+            throw new Error(err.error ?? "Slack didn't accept that. Try again in a minute.");
+        } catch (e) {
+            showError(e instanceof Error ? e.message : "Couldn't apply it in Slack.");
+            applyBtn!.textContent = "Apply in Slack";
+            setBusy(false);
+        }
+    }
+
+    async function revert(justConnected = false) {
+        if (busy) return;
+        if (!connected && !justConnected) return connectThen("revert");
+        setBusy(true);
+        showError(null);
+        if (revertBtn) revertBtn.textContent = "Switching back…";
+        try {
+            const res = await fetch("/api/pfp/revert", { method: "POST", credentials: "same-origin" });
+            if (res.ok) {
+                location.href = "/dashboard?slack=reverted";
+                return;
+            }
+            const err = await errorOf(res);
+            if (err.code === "not_connected" && !justConnected) return connectThen("revert");
+            throw new Error(err.error ?? "Couldn't switch back. Try again in a minute.");
+        } catch (e) {
+            showError(e instanceof Error ? e.message : "Couldn't switch back.");
+            if (revertBtn) revertBtn.textContent = "Switch back to my old photo";
+            setBusy(false);
+        }
+    }
 
     downloadBtn.addEventListener("click", async () => {
         if (!current || busy) return;
@@ -275,27 +427,19 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             setBusy(false);
         }
     });
-
-    applyBtn?.addEventListener("click", async () => {
-        if (!current || busy) return;
-        setBusy(true);
-        showError(null);
-        try {
-            const form = new FormData();
-            form.set("png", await renderPng(), "pfp.png");
-            form.set("original", current.framedJpeg, "original.jpg");
-            if (current.originalKey) form.set("originalKey", current.originalKey);
-            const res = await fetch("/api/pfp/apply", { method: "POST", body: form, credentials: "same-origin" });
-            const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-            if (!res.ok || !body.url) throw new Error(body.error ?? "Couldn't start the Slack sign-in.");
-            applyBtn.textContent = "Opening Slack…";
-            location.href = body.url;
-        } catch (e) {
-            showError(e instanceof Error ? e.message : "Couldn't start the Slack sign-in.");
-            setBusy(false);
+    applyBtn?.addEventListener("click", () => void apply());
+    revertBtn?.addEventListener("click", () => void revert());
+    $<HTMLButtonElement>("[data-disconnect]")?.addEventListener("click", async (ev) => {
+        const btn = ev.currentTarget as HTMLButtonElement;
+        btn.disabled = true;
+        const res = await fetch("/api/pfp/disconnect", { method: "POST", credentials: "same-origin" }).catch(() => null);
+        if (res?.ok) location.href = "/dashboard?slack=disconnected";
+        else {
+            btn.disabled = false;
+            showError("Couldn't disconnect. Try again in a minute.");
         }
     });
-
+    $<HTMLButtonElement>("[data-upload-btn]")!.addEventListener("click", () => uploadInput.click());
     uploadInput.addEventListener("change", async () => {
         const file = uploadInput.files?.[0];
         uploadInput.value = "";
@@ -304,14 +448,31 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             showError("That file is over 15 MB. Pick a smaller one.");
             return;
         }
-        await load(file, null, "Made from your upload.");
-        useSlackBtn.hidden = false;
+        await load(file, "upload");
     });
-    $<HTMLButtonElement>("[data-upload-btn]")!.addEventListener("click", () => uploadInput.click());
     useSlackBtn.addEventListener("click", () => void loadSlack());
 
+    // ---- start
     usePageFont();
-    // drop the ?slack= result from the address bar so a reload doesn't show it again
-    if (new URL(location.href).searchParams.has("slack")) history.replaceState(null, "", "/dashboard");
-    void loadSlack();
+    const params = new URL(location.href).searchParams;
+    const then = params.get("slack") === "connected" ? params.get("then") : null;
+    // drop ?slack= from the address bar so a reload doesn't repeat it
+    if (params.has("slack")) history.replaceState(null, "", "/dashboard");
+    if (then === "revert") {
+        void loadSlack().then(() => revert(true));
+    } else if (then === "apply") {
+        // finish the Apply they clicked before connecting
+        document.querySelector("[data-result]")?.remove();
+        void (async () => {
+            if (!(await unstash())) await loadSlack();
+            if (current) await apply(true);
+        })();
+    } else {
+        try {
+            sessionStorage.removeItem(STASH);
+        } catch {
+            // ignore
+        }
+        void loadSlack();
+    }
 </script>

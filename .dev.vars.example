@@ -6,3 +6,4 @@ ADMIN_SLACK_IDS=U0923H02Y3B
 # "Apply in Slack" on the dashboard (leave empty to hide the button)
 SLACK_CLIENT_ID=
 SLACK_CLIENT_SECRET=
+SLACK_TOKEN_KEY=

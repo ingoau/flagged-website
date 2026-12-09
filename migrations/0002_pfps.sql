@@ -1,22 +1,20 @@
--- Pfps set through "Apply in Slack". One row per person.
+-- Slack connection and saved photos for the dashboard's pfp. One row per person.
 --
--- While someone wears the pfp we set, Cachet returns that pfp as their Slack photo, so "Use my Slack
--- photo" would turn the ASCII art into ASCII art again. `original` keeps the photo it was made from
--- (512×512 JPEG) and is used instead while their Slack photo is still the one we set.
+-- `token` is their Slack user token (users.profile:read + users.profile:write), AES-GCM encrypted
+-- with SLACK_TOKEN_KEY. NULL when they never connected or disconnected.
 --
--- `pending_*` holds the picture between clicking "Apply in Slack" and Slack's sign-in coming back.
--- The Slack token itself is never stored: it's used once and revoked in the callback.
+-- `original` is the Slack photo they had before applying our pfp (as Slack served it), so Revert
+-- can put it back. While they wear our pfp, Slack returns the ASCII art as their photo, so new pfps
+-- are made from `original` instead.
 CREATE TABLE pfps (
   slack_id TEXT PRIMARY KEY,
+  token TEXT,
+  connected_at TEXT,
   original BLOB,
-  -- Slack avatar key of the photo `original` came from (NULL for an upload)
+  -- Slack avatar key of `original`
   original_key TEXT,
   -- Slack avatar key of the pfp we set, or 'unconfirmed' when Slack didn't say
   applied_key TEXT,
   applied_at TEXT,
-  pending_png BLOB,
-  pending_original BLOB,
-  pending_original_key TEXT,
-  pending_at TEXT,
   updated_at TEXT NOT NULL
 );
