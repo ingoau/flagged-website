@@ -24,17 +24,17 @@ const link = `https://${Astro.url.host}/rsvp?ref=${user.slackId}`;
 const slack = slackConfigured();
 
 const SLACK_RESULTS: Record<string, { tone: "" | "alert"; text: string }> = {
-    applied: { tone: "", text: "Done. Your new pfp is set in Slack. It can take a minute to show up everywhere." },
-    reverted: { tone: "", text: "Switched back. Your old photo is set in Slack again." },
+    applied: { tone: "", text: "Your new pfp is set in Slack." },
+    reverted: { tone: "", text: "Your old photo is back in Slack." },
     connected: { tone: "", text: "Slack connected." },
     disconnected: { tone: "", text: "Slack disconnected." },
-    cancelled: { tone: "alert", text: "Slack sign-in was cancelled, so nothing changed." },
+    cancelled: { tone: "alert", text: "Slack sign-in cancelled." },
     wrong_account: {
         tone: "alert",
-        text: "That Slack account isn't the one you RSVP'd with. Sign in to Slack as yourself and try again.",
+        text: "That's not the Slack account you RSVP'd with.",
     },
-    expired: { tone: "alert", text: "That sign-in took too long. Try again." },
-    error: { tone: "alert", text: "Slack didn't accept that. Try again in a minute." },
+    expired: { tone: "alert", text: "Sign-in took too long. Try again." },
+    error: { tone: "alert", text: "Slack didn't accept that. Try again." },
 };
 const slackResult = SLACK_RESULTS[Astro.url.searchParams.get("slack") ?? ""];
 const firstName = user.name.split(/\s+/)[0] || user.name;
@@ -57,13 +57,13 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
         data-slack={slack ? "1" : "0"}
         data-connected={connected ? "1" : "0"}
     >
-        <h2>Your Flagged pfp</h2>
+        <h2>Your pfp</h2>
         <div class="pfp-body">
             <div class="preview" data-preview aria-live="polite">
-                <span class="placeholder muted">Loading your Slack photo…</span>
+                <span class="placeholder muted">Loading…</span>
             </div>
             <div class="side">
-                <p class="muted" data-status>We turn your Slack photo into ASCII art.</p>
+                <p class="muted status" data-status hidden></p>
                 <div class="actions">
                     {
                         slack && (
@@ -73,62 +73,42 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
                         )
                     }
                     <button type="button" class:list={["btn", slack ? "neutral" : "solid"]} data-download disabled>
-                        Download PNG
+                        Download
                     </button>
                 </div>
-                <div class="actions">
-                    <button type="button" class="btn neutral small" data-upload-btn>Upload a picture</button>
+                <div class="links muted">
+                    <button type="button" class="linkish" data-upload-btn>Upload a picture</button>
                     <input type="file" accept="image/*" data-upload hidden />
-                    <button type="button" class="btn neutral small" data-use-slack hidden>Use my Slack photo</button>
+                    <button type="button" class="linkish" data-use-slack hidden>Use my Slack photo</button>
                     {
                         slack && revertable && (
-                            <button type="button" class="btn neutral small" data-revert>
-                                Switch back to my old photo
+                            <button type="button" class="linkish" data-revert>
+                                Switch back
+                            </button>
+                        )
+                    }
+                    {
+                        slack && connected && (
+                            <button type="button" class="linkish" data-disconnect>
+                                Disconnect Slack
                             </button>
                         )
                     }
                 </div>
-                {
-                    slack && (
-                        <p class="muted fine slack-line">
-                            {connected ? (
-                                <>
-                                    <span>Slack connected.</span>
-                                    <button type="button" class="linkish" data-disconnect>
-                                        Disconnect
-                                    </button>
-                                </>
-                            ) : (
-                                <span>Disconnect any time.</span>
-                            )}
-                        </p>
-                    )
-                }
-                <p class="muted fine">
-                    Uploads stay in your browser.{
-                        slack && " When you apply in Slack, we keep your previous Slack photo so you can switch back."
-                    }
-                </p>
                 <div class="notice alert" role="alert" data-error hidden><div></div></div>
             </div>
         </div>
     </section>
 
     <section class="card referrals">
-        <h2>Your referrals</h2>
+        <h2>Referrals</h2>
         <div class="stat">
             <span class="value">{referred}</span>
-            <span class="label">
-                {referred === 1 ? "person has" : "people have"} RSVP'd with your link
-            </span>
+            <span class="label">{referred === 1 ? "person" : "people"} RSVP'd with your link</span>
         </div>
-        <div class="field">
-            <label for="link">Your referral link</label>
-            <div class="copy">
-                <input id="link" class="input" readonly value={link} />
-                <button type="button" class="btn solid" data-copy={link}>Copy</button>
-            </div>
-            <span class="hint">Anyone who RSVPs through it counts as your referral.</span>
+        <div class="copy">
+            <input class="input" readonly value={link} aria-label="Your referral link" data-link />
+            <button type="button" class="btn solid" data-copy={link}>Copy</button>
         </div>
     </section>
 </SiteShell>
@@ -181,14 +161,15 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
         flex-wrap: wrap;
         gap: 8px;
     }
-    .fine {
-        font-size: 11px;
+    .status {
+        font-size: 12px;
         margin: 0;
     }
-    .slack-line {
+    .links {
         display: flex;
-        gap: 8px;
-        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        font-size: 12px;
     }
     .linkish {
         background: none;
@@ -235,7 +216,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
                 await navigator.clipboard.writeText(btn.dataset.copy ?? "");
                 btn.textContent = "Copied";
             } catch {
-                document.querySelector<HTMLInputElement>("#link")?.select();
+                document.querySelector<HTMLInputElement>("[data-link]")?.select();
             }
         });
     }
@@ -272,12 +253,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     const errorOf = async (res: Response) =>
         (await res.json().catch(() => ({}))) as { error?: string; code?: string };
 
-    const STATUS: Record<Kind, string> = {
-        slack: "Made from your Slack photo.",
-        upload: "Made from your upload.",
-    };
-
-    async function load(photo: Blob, kind: Kind, statusText = STATUS[kind]) {
+    async function load(photo: Blob, kind: Kind, statusText = "") {
         setBusy(true);
         showError(null);
         try {
@@ -286,6 +262,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             png = null;
             preview.innerHTML = prepared.svg;
             status.textContent = statusText;
+            status.hidden = !statusText;
             useSlackBtn.hidden = kind !== "upload";
         } catch (e) {
             showError(e instanceof Error ? e.message : "Something went wrong making your pfp.");
@@ -303,7 +280,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             res = new Response(null, { status: 599 });
         }
         if (!res.ok) {
-            preview.innerHTML = `<span class="placeholder muted">No Slack photo yet. Upload a picture instead.</span>`;
+            preview.innerHTML = `<span class="placeholder muted">No Slack photo found</span>`;
             showError((await errorOf(res)).error ?? "Couldn't load your Slack photo. Upload a picture instead.");
             setBusy(false);
             return;
@@ -312,7 +289,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
         await load(
             await res.blob(),
             "slack",
-            wearing ? "You're wearing your Flagged pfp. This one is made from the photo you had before." : STATUS.slack,
+            wearing ? "Made from your photo before this one." : "",
         );
     }
 
@@ -406,7 +383,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             throw new Error(err.error ?? "Couldn't switch back. Try again in a minute.");
         } catch (e) {
             showError(e instanceof Error ? e.message : "Couldn't switch back.");
-            if (revertBtn) revertBtn.textContent = "Switch back to my old photo";
+            if (revertBtn) revertBtn.textContent = "Switch back";
             setBusy(false);
         }
     }
