@@ -2,6 +2,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { Client } from "pg";
+import { createCipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
 
 test.skipIf(!process.env.TEST_DATABASE_URL)(
   "D1 import, RSVP lifecycle and analytics preferences",
@@ -22,6 +23,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         D1_READ_TOKEN: "test",
         D1_ACCOUNT_ID: "test",
         D1_DATABASE_ID: "test",
+        SLACK_TOKEN_KEY: randomBytes(32).toString("hex"),
       });
       await import("../scripts/migrate.mjs");
       ({ pool } = await import("../src/lib/postgres.ts"));
@@ -34,8 +36,32 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       CREATE TABLE pfps AS SELECT 'U1' AS slack_id, 'v1.test.ciphertext' AS token,
         'yesterday' AS connected_at, randomblob(1137875) AS original, 'a' AS original_key,
         'b' AS applied_key, 'today' AS applied_at, 'today' AS updated_at;
+      CREATE TABLE orchard_slack_tokens (slack_id TEXT PRIMARY KEY, source_hash TEXT, token TEXT);
       CREATE TABLE analytics_prefs AS SELECT 'U1' AS slack_id, 1 AS off, 1700000000000 AS updated_at;
     `);
+      const raw = hkdfSync(
+        "sha256",
+        process.env.SLACK_TOKEN_KEY,
+        "",
+        "flagged slack token v1",
+        32,
+      );
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", raw, iv);
+      const ciphertext = Buffer.concat([
+        cipher.update("demo"),
+        cipher.final(),
+        cipher.getAuthTag(),
+      ]);
+      const staged =
+        "v1." + iv.toString("base64") + "." + ciphertext.toString("base64");
+      const hash = createHash("sha256")
+        .update("v1.test.ciphertext")
+        .digest("hex");
+      d1.query("INSERT INTO orchard_slack_tokens VALUES ('U1', ?, ?)").run(
+        hash,
+        staged,
+      );
       globalThis.fetch = async (_, { body }) => {
         const { sql, params } = JSON.parse(body);
         const results = d1.query(sql).all(...params);
@@ -48,7 +74,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       globalThis.fetch = originalFetch;
       const photo = (await pool.query("SELECT token, original FROM pfps"))
         .rows[0];
-      expect(photo.token).toBe("v1.test.ciphertext");
+      expect(photo.token).toBe(staged);
       expect(
         photo.original.equals(
           d1.query("SELECT original FROM pfps").get().original,
@@ -105,6 +131,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         "D1_READ_TOKEN",
         "D1_ACCOUNT_ID",
         "D1_DATABASE_ID",
+        "SLACK_TOKEN_KEY",
       ]) {
         if (key in oldEnv) process.env[key] = oldEnv[key];
         else delete process.env[key];

@@ -1,9 +1,16 @@
 // Run once in the Orchard app shell, with the old Worker quiesced. Never run on startup.
+import { createHash, hkdfSync, webcrypto } from "node:crypto";
 import { Client } from "pg";
 
 const { DATABASE_URL, D1_READ_TOKEN, D1_ACCOUNT_ID, D1_DATABASE_ID } =
   process.env;
-if (!DATABASE_URL || !D1_READ_TOKEN || !D1_ACCOUNT_ID || !D1_DATABASE_ID) {
+const checkOnly = process.argv.includes("--check-slack");
+if (
+  (!checkOnly && !DATABASE_URL) ||
+  !D1_READ_TOKEN ||
+  !D1_ACCOUNT_ID ||
+  !D1_DATABASE_ID
+) {
   throw new Error(
     "Set DATABASE_URL, D1_READ_TOKEN, D1_ACCOUNT_ID and D1_DATABASE_ID",
   );
@@ -58,13 +65,56 @@ const tables = {
   analytics_prefs: ["slack_id", "off", "updated_at"],
 };
 
+// A temporary Worker staged these copies under the Orchard key without changing
+// live tokens. A reconnect after staging must never silently restore an old grant.
+async function profiles() {
+  const rows =
+    await read(`SELECT p.slack_id, p.token, p.connected_at, p.original_key, p.applied_key,
+    p.applied_at, p.updated_at, length(p.original) AS bytes,
+    s.source_hash, s.token AS staged_token
+    FROM pfps p LEFT JOIN orchard_slack_tokens s ON s.slack_id = p.slack_id`);
+  const connected = rows.filter((row) => row.token !== null);
+  if (!connected.length) return rows;
+  const secret = process.env.SLACK_TOKEN_KEY;
+  if (!secret || secret.length < 32)
+    throw new Error("Set the new SLACK_TOKEN_KEY first");
+  const raw = hkdfSync("sha256", secret, "", "flagged slack token v1", 32);
+  const key = await webcrypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+    "decrypt",
+  ]);
+  for (const row of connected) {
+    if (
+      !row.staged_token ||
+      row.source_hash !== createHash("sha256").update(row.token).digest("hex")
+    ) {
+      throw new Error(
+        "Slack connections changed. Refresh the staged tokens before importing.",
+      );
+    }
+    const [version, iv, encrypted] = row.staged_token.split(".");
+    try {
+      if (version !== "v1") throw new Error();
+      const plaintext = await webcrypto.subtle.decrypt(
+        { name: "AES-GCM", iv: Buffer.from(iv, "base64") },
+        key,
+        Buffer.from(encrypted, "base64"),
+      );
+      new Uint8Array(plaintext).fill(0);
+    } catch {
+      throw new Error(
+        "Check SLACK_TOKEN_KEY. A staged Slack token failed verification.",
+      );
+    }
+    row.token = row.staged_token;
+  }
+  return rows;
+}
+
 async function load() {
+  const pfps = await profiles();
   const rsvps = await read("SELECT * FROM rsvps ORDER BY id");
   const analytics_prefs = await read("SELECT * FROM analytics_prefs");
   // Fetch one image at a time to bound response sizes. Hex avoids JSON byte arrays.
-  const pfps =
-    await read(`SELECT slack_id, token, connected_at, original_key, applied_key, applied_at,
-    updated_at, length(original) AS bytes FROM pfps`);
   for (const row of pfps) {
     row.original = null;
     if (row.bytes === null) continue;
@@ -83,6 +133,15 @@ async function load() {
       throw new Error("Invalid photo data");
   }
   return { rsvps, pfps, analytics_prefs };
+}
+
+if (checkOnly) {
+  const rows = await profiles();
+  console.log(
+    "Verified Slack connections:",
+    rows.filter((row) => row.token !== null).length,
+  );
+  process.exit(0);
 }
 
 const db = new Client({ connectionString: DATABASE_URL });

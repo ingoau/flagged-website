@@ -33,14 +33,13 @@ Use Bun for dependencies and project commands.
 | `HCA_CLIENT_ID`, `HCA_CLIENT_SECRET` | Hack Club Auth application credentials |
 | `ADMIN_SLACK_IDS` | Comma- or space-separated Slack IDs allowed to use `/admin` |
 | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | Slack app credentials for the optional profile photo controls |
-| `SLACK_TOKEN_KEY` | Original encryption key for saved Slack tokens. For a fresh app use a random secret of at least 32 characters |
+| `SLACK_TOKEN_KEY` | New Orchard encryption key used to stage the Slack tokens. For a fresh app use a random secret of at least 32 characters |
 
 Register `<origin>/api/auth/oauth2/callback/hca` with Hack Club Auth and
 `<origin>/slack/callback` with Slack. Slack needs the user scopes
 `users.profile:read` and `users.profile:write`. Leave the Slack variables unset
-to hide the controls on a fresh site. For a migrated site, supply the original
-key before letting people use the dashboard. With a different key, saved tokens
-cannot be read and people will have to reconnect.
+to hide the controls on a fresh site. The migration checks the new key against
+the staged connections before importing any data.
 
 ## Move existing Cloudflare data once
 
@@ -56,7 +55,12 @@ to both databases.
    Use a short-lived Cloudflare API token scoped to that account with
    [D1 Read](https://developers.cloudflare.com/api/d1/methods/query/) as
    `D1_READ_TOKEN`. Keep the token in Orchard's secret variables.
-3. In the app's Orchard shell, run `node scripts/import-d1.mjs` once.
+3. In the app's Orchard shell, run `node scripts/import-d1.mjs --check-slack`.
+   This read-only check verifies the encrypted copies in D1's `orchard_slack_tokens`
+   table using the new key. The original Worker keeps using the original key.
+   If someone connected or reconnected after staging, refresh the staged copies
+   while writes are paused. Disconnected accounts stay disconnected.
+   After the check succeeds, run `node scripts/import-d1.mjs` once.
    This reads RSVPs (including removed rows and original IDs), encrypted
    Slack connections, saved photos and analytics choices. It refuses a
    populated destination and commits all three tables in one transaction.
