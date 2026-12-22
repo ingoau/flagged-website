@@ -1,20 +1,21 @@
 // Server side of the pfp generator.
 //
 // Slack: people connect once (user scopes users.profile:read + users.profile:write, no bot scopes).
-// The user token is kept encrypted in D1 (AES-GCM, key from SLACK_TOKEN_KEY) and never sent to the
+// The user token is kept encrypted in PostgreSQL (AES-GCM, key from SLACK_TOKEN_KEY) and never sent to the
 // browser, so Apply and Revert are one click afterwards. Disconnect revokes and deletes it; a token
 // Slack rejects is dropped and they connect again.
 //
 // Photos: their current Slack photo comes from Slack itself when connected, otherwise from Cachet.
 // When they apply, their current Slack photo is saved as `original` (unless they're already wearing
 // our pfp), so Revert can put it back and new pfps are made from it instead of from the ASCII art.
-import { env } from "cloudflare:workers";
+import { env } from "node:process";
+import { pool } from "../postgres";
 
 const CACHET_URL = "https://cachet.hackclub.com";
 const SLACK_ID = /^[UW][A-Z0-9]{6,}$/;
 const PHOTO_HOSTS = /^(?:[a-z0-9-]+\.)*(?:slack-edge\.com|slack\.com|gravatar\.com)$/i;
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
-/** Saved originals live in a D1 row (2 MB max). */
+/** Limit saved originals to 1.5 MB. */
 const MAX_ORIGINAL_BYTES = 1_500_000;
 /** The finished pfp the browser sends (1024 PNG, about 1 MB). */
 export const MAX_PNG_BYTES = 4 * 1024 * 1024;
@@ -35,10 +36,7 @@ export class PfpError extends Error {
   }
 }
 
-const db = () => env.DB;
-/** D1 hands BLOB columns back as plain arrays of byte values. */
-type Blobish = number[] | ArrayBuffer;
-const bytesOf = (b: Blobish) => new Uint8Array(b).buffer;
+const bytesOf = (b: Buffer) => new Uint8Array(b).buffer;
 const now = () => new Date().toISOString();
 
 export const slackConfigured = () => Boolean(env.SLACK_CLIENT_ID && env.SLACK_CLIENT_SECRET && env.SLACK_TOKEN_KEY);
@@ -125,25 +123,26 @@ async function decrypt(blob: string): Promise<string | null> {
 
 type PfpRow = {
   token: string | null;
-  original: Blobish | null;
+  original: Buffer | null;
   original_key: string | null;
   applied_key: string | null;
 };
 
-const getRow = (slackId: string) =>
-  db().prepare("SELECT token, original, original_key, applied_key FROM pfps WHERE slack_id = ?").bind(slackId).first<PfpRow>();
+async function getRow(slackId: string): Promise<PfpRow | null> {
+  const { rows } = await pool.query<PfpRow>("SELECT token, original, original_key, applied_key FROM pfps WHERE slack_id = $1", [slackId]);
+  return rows[0] ?? null;
+}
 
 /** Insert the row if needed, then set the given columns. */
 async function upsert(slackId: string, set: Record<string, string | ArrayBuffer | null>) {
   const cols = Object.keys(set);
-  const t = now();
-  await db()
-    .prepare(
-      `INSERT INTO pfps (slack_id, ${cols.join(", ")}, updated_at) VALUES (?, ${cols.map(() => "?").join(", ")}, ?)
-       ON CONFLICT (slack_id) DO UPDATE SET ${cols.map((c) => `${c} = excluded.${c}`).join(", ")}, updated_at = excluded.updated_at`,
-    )
-    .bind(slackId, ...cols.map((c) => set[c]), t)
-    .run();
+  const values = Object.values(set).map(value => value instanceof ArrayBuffer ? Buffer.from(value) : value);
+  const params = [slackId, ...values, now()];
+  await pool.query(
+    `INSERT INTO pfps (slack_id, ${cols.join(", ")}, updated_at) VALUES (${params.map((_, i) => "$" + (i + 1)).join(", ")})
+     ON CONFLICT (slack_id) DO UPDATE SET ${cols.map((c) => `${c} = excluded.${c}`).join(", ")}, updated_at = excluded.updated_at`,
+    params,
+  );
 }
 
 /** Whether their current Slack photo is the pfp we set. */
@@ -204,7 +203,7 @@ const photoUrl = (profile: unknown): string | null => {
 // ---------------------------------------------------------------- public
 
 export async function isConnected(slackId: string): Promise<boolean> {
-  const row = await db().prepare("SELECT token FROM pfps WHERE slack_id = ?").bind(slackId).first<{ token: string | null }>();
+  const { rows: [row] } = await pool.query<{ token: string | null }>("SELECT token FROM pfps WHERE slack_id = $1", [slackId]);
   return !!row?.token;
 }
 
@@ -301,7 +300,7 @@ export const slackRedirectUri = (origin: string) => `${origin}/slack/callback`;
 
 export function slackAuthorizeUrl(origin: string, state: string): string {
   const u = new URL("https://slack.com/oauth/v2/authorize");
-  u.searchParams.set("client_id", env.SLACK_CLIENT_ID);
+  u.searchParams.set("client_id", env.SLACK_CLIENT_ID!);
   // user scopes only: no bot scopes, so Slack asks for nothing else
   u.searchParams.set("user_scope", USER_SCOPES);
   u.searchParams.set("redirect_uri", slackRedirectUri(origin));
@@ -317,8 +316,8 @@ export async function finishConnect(slackId: string, origin: string, code: strin
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
-      client_id: env.SLACK_CLIENT_ID,
-      client_secret: env.SLACK_CLIENT_SECRET,
+      client_id: env.SLACK_CLIENT_ID!,
+      client_secret: env.SLACK_CLIENT_SECRET!,
       code,
       redirect_uri: slackRedirectUri(origin),
     }),

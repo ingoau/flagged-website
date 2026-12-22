@@ -1,6 +1,6 @@
 import type { AstroGlobal } from "astro";
 import { parseSetCookieHeader } from "better-auth/cookies";
-import { env } from "cloudflare:workers";
+import { env } from "node:process";
 import { getAuth } from "./auth";
 
 export interface SessionUser {

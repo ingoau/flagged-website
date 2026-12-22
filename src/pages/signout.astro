@@ -4,7 +4,7 @@ import { getAuth } from "../lib/auth";
 import { applySetCookie } from "../lib/session";
 export const prerender = false;
 
-const { headers, response } = await getAuth().api.signOut({
+const { headers } = await getAuth().api.signOut({
     headers: Astro.request.headers,
     returnHeaders: true,
 });

@@ -1,0 +1,16 @@
+apiVersion: score.dev/v1b1
+metadata:
+  name: flagged-website
+containers:
+  web:
+    image: .
+    variables:
+      DATABASE_URL: ${resources.flagged-rsvps.connection_string}
+service:
+  ports:
+    www:
+      port: 4321
+      targetPort: 4321
+resources:
+  flagged-rsvps:
+    type: postgres

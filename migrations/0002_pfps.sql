@@ -10,7 +10,7 @@ CREATE TABLE pfps (
   slack_id TEXT PRIMARY KEY,
   token TEXT,
   connected_at TEXT,
-  original BLOB,
+  original BYTEA,
   -- Slack avatar key of `original`
   original_key TEXT,
   -- Slack avatar key of the pfp we set, or 'unconfirmed' when Slack didn't say

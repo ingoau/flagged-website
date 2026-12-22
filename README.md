@@ -1,72 +1,99 @@
-# Astro Starter Kit: Basics
+# Flagged website
+
+The public site and RSVP dashboard run on Astro, Node 24 and PostgreSQL.
+Use Bun for dependencies and project commands.
+
+## Import from GitHub into Orchard
+
+1. Connect GitHub to Orchard and grant the GitHub App access to
+   [ingoau/flagged-website](https://github.com/ingoau/flagged-website).
+   In the project, choose **New app → GitHub repo**, select that repository
+   and use branch `main`.
+2. Choose the root `Dockerfile`, final stage, port **4321**. Confirm that
+   [score.yaml](score.yaml) shows a PostgreSQL resource called `flagged-rsvps`
+   and connects it as `DATABASE_URL`. Orchard can reuse a resource of that name.
+   Use an empty database for the move from Cloudflare. If the Score preview
+   is missing, check GitHub access or create and bind PostgreSQL manually.
+3. Set the runtime variables below. Use **Public link** for HTTPS. For a migration,
+   keep the new site off the production domain and prevent signups until the import
+   is complete. You can deploy privately first and then enable the link. Once you
+   know the public hostname, set `BETTER_AUTH_URL` and restart the app.
+4. The container applies pending SQL migrations before serving requests.
+   Set an HTTP health check on `/health` to verify database access. The normal
+   response is `200 ok`. A `421` on a dynamic page means the forwarded origin
+   doesn't match `BETTER_AUTH_URL`. Serve the app behind Orchard's HTTPS proxy.
+
+### Runtime variables
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string from the Score binding |
+| `BETTER_AUTH_URL` | Exact public origin, including `https://`, without a path |
+| `BETTER_AUTH_SECRET` | Existing session signing secret, or a new random secret of at least 32 characters for fresh sessions |
+| `HCA_CLIENT_ID`, `HCA_CLIENT_SECRET` | Hack Club Auth application credentials |
+| `ADMIN_SLACK_IDS` | Comma- or space-separated Slack IDs allowed to use `/admin` |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | Slack app credentials for the optional profile photo controls |
+| `SLACK_TOKEN_KEY` | Original encryption key for saved Slack tokens. For a fresh app use a random secret of at least 32 characters |
+
+Register `<origin>/api/auth/oauth2/callback/hca` with Hack Club Auth and
+`<origin>/slack/callback` with Slack. Slack needs the user scopes
+`users.profile:read` and `users.profile:write`. Leave the Slack variables unset
+to hide the controls on a fresh site. For a migrated site, supply the original
+key before letting people use the dashboard. With a different key, saved tokens
+cannot be read and people will have to reconnect.
+
+## Move existing Cloudflare data once
+
+GitHub import transfers the code. The Worker secrets and the contents of D1
+stay on Cloudflare. Keep the old Worker available for rollback and avoid writing
+to both databases.
+
+1. Verify the new app is healthy and the target tables are empty. Pause writes
+   on the old site and keep the new one private. The importer makes multiple
+   reads, so leave writes paused through verification.
+2. Give the new app three temporary runtime variables. Set `D1_ACCOUNT_ID`
+   and `D1_DATABASE_ID` from the old Worker's `flagged-rsvps` binding.
+   Use a short-lived Cloudflare API token scoped to that account with
+   [D1 Read](https://developers.cloudflare.com/api/d1/methods/query/) as
+   `D1_READ_TOKEN`. Keep the token in Orchard's secret variables.
+3. In the app's Orchard shell, run `node scripts/import-d1.mjs` once.
+   This reads RSVPs (including removed rows and original IDs), encrypted
+   Slack connections, saved photos and analytics choices. It refuses a
+   populated destination and commits all three tables in one transaction.
+   A failed import leaves the tables unchanged.
+4. Compare the printed counts with D1. Check the following query in both
+   database consoles, then remove the temporary variables and revoke the token.
+
+```sql
+SELECT count(*) AS rsvps, count(*) FILTER (WHERE deleted_at IS NULL) AS active,
+       (SELECT count(token) FROM pfps) AS connections,
+       (SELECT count(original) FROM pfps) AS originals,
+       (SELECT count(*) FROM analytics_prefs) AS preferences
+FROM rsvps;
+```
+
+5. Test sign-in, the dashboard, a referral link and admin access. When ready,
+   configure the production domain in Orchard, update DNS, set the final origin
+   and check both OAuth callbacks. Keep the old database intact. If new writes
+   have reached PostgreSQL, reconcile them before switching back to D1.
+
+## Local development
+
+Use Node 24, Bun and a local PostgreSQL database. Copy `.env.example` to `.env`
+and fill in the development values. Bun loads this file for the scripts.
 
 ```sh
-bun create astro@latest -- --template basics
+bun install --frozen-lockfile
+bun run db:migrate
+bun run dev
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Run `bun run astro check` for type checking and `bun run build` for a production
+build. With `TEST_DATABASE_URL` pointing to a disposable PostgreSQL database,
+`bun test tests/postgres.test.mjs` exercises the import and app queries using
+synthetic data in a temporary schema.
 
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-└── package.json
-```
-
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command               | Action                                           |
-| :-------------------- | :----------------------------------------------- |
-| `bun install`         | Installs dependencies                            |
-| `bun dev`             | Starts local dev server at `localhost:4321`      |
-| `bun build`           | Build your production site to `./dist/`          |
-| `bun preview`         | Preview your build locally, before deploying     |
-| `bun astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `bun astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
-
-## Cloudflare Workers + D1
-
-The site runs on Cloudflare Workers (`@astrojs/cloudflare`) and keeps RSVPs in
-the D1 database `flagged-rsvps` (binding `DB`).
-
-| Command | Action |
-| :--- | :--- |
-| `bun run db:migrate:local` | Apply `migrations/` to the local D1 database |
-| `bun run db:migrate:remote` | Apply `migrations/` to the real D1 database |
-| `bun run deploy` | Build and deploy the Worker |
-| `bun run types` | Regenerate `worker-configuration.d.ts` after changing `wrangler.jsonc` |
-
-Secrets (copy `.dev.vars.example` to `.dev.vars` locally, `wrangler secret put` in production):
-
-- `HCA_CLIENT_ID`, `HCA_CLIENT_SECRET`: Hack Club Auth app
-- `BETTER_AUTH_SECRET`: random string for signing sessions
-- `BETTER_AUTH_URL`: the site's public URL
-- `ADMIN_SLACK_IDS`: Slack IDs allowed into `/admin`, separated by commas or spaces
-- `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`: Slack app for "Apply in Slack" on the
-  dashboard (user scopes `users.profile:read` and `users.profile:write` only, redirect URL
-  `<site>/slack/callback`). Set either to an empty string to hide the Slack buttons.
-- `SLACK_TOKEN_KEY`: random string (32+ characters) that encrypts the saved Slack tokens
+## Features
 
 `/dashboard` is the page people land on after they RSVP. It makes their Flagged
 pfp in the browser (the platform's ASCII style, copied into `src/lib/pfp/`) from

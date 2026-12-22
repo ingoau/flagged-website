@@ -1,11 +1,9 @@
 import { defineConfig, sessionDrivers } from "astro/config";
+import node from "@astrojs/node";
 
-import cloudflare from "@astrojs/cloudflare";
-
-// https://astro.build/config
 export default defineConfig({
-  // The site doesn't use Astro.session, so skip the SESSION KV namespace the
-  // adapter would otherwise provision.
+  // Orchard assigns the public host at deploy time. Middleware checks the exact origin.
+  security: { allowedDomains: [{ protocol: "https" }] },
   session: { driver: sessionDrivers.null() },
-  adapter: cloudflare({ imageService: "compile" }),
+  adapter: node({ mode: "standalone" }),
 });

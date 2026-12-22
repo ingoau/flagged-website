@@ -10,18 +10,20 @@ import { POSTHOG_API, POSTHOG_ASSETS, POSTHOG_PROXY_PATH } from "../../lib/analy
 
 export const prerender = false;
 
-const DROP = ["host", "cookie", "connection", "content-length", "accept-encoding"];
+const DROP = ["host", "cookie", "connection", "content-length", "accept-encoding", "x-forwarded-for"];
 const UPSTREAM_EVENTS_PATH = "/i/v0/e/";
 const EVENTS_PATH = "/hoist/";
 
 export const ALL: APIRoute = async ({ request, url }) => {
   let path = url.pathname.slice(POSTHOG_PROXY_PATH.length) || "/";
   if (path.startsWith(EVENTS_PATH)) path = UPSTREAM_EVENTS_PATH + path.slice(EVENTS_PATH.length);
-  const upstream = new URL(path + url.search, path.startsWith("/static/") ? POSTHOG_ASSETS : POSTHOG_API);
+  const upstream = new URL(path.startsWith("/static/") ? POSTHOG_ASSETS : POSTHOG_API);
+  upstream.pathname = path;
+  upstream.search = url.search;
   const headers = new Headers(request.headers);
   for (const h of DROP) headers.delete(h);
   // keep the visitor's IP for PostHog's geo lookup
-  const ip = request.headers.get("cf-connecting-ip");
+  const ip = request.headers.get("x-real-ip");
   if (ip) headers.set("x-forwarded-for", ip);
   const res = await fetch(upstream, {
     method: request.method,
@@ -31,11 +33,15 @@ export const ALL: APIRoute = async ({ request, url }) => {
   });
   const out = new Headers(res.headers);
   out.delete("set-cookie");
+  // Node fetch already decoded the upstream response.
+  out.delete("content-encoding");
+  out.delete("content-length");
+  out.delete("transfer-encoding");
 
   // Remote config (JSON from /array/<key>/config, JS from …/config.js, or inside /flags).
   if (res.ok && (path.startsWith("/array/") || path.startsWith("/flags"))) {
     const body = (await res.text()).replaceAll(`"${UPSTREAM_EVENTS_PATH}"`, `"${EVENTS_PATH}"`);
-    for (const h of ["content-length", "content-encoding", "etag"]) out.delete(h);
+    out.delete("etag");
     return new Response(body, { status: res.status, headers: out });
   }
   return new Response(res.body, { status: res.status, headers: out });

@@ -1,0 +1,10 @@
+**
+!package.json
+!bun.lock
+!astro.config.mjs
+!tsconfig.json
+!src/**
+!public/**
+!migrations/*.sql
+!scripts/migrate.mjs
+!scripts/import-d1.mjs
