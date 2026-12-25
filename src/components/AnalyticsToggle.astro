@@ -1,5 +1,5 @@
 ---
-// "We use analytics…" + Turn off/on. `off` is what the server knows (signed in); the browser's own
+// `off` is what the server knows (signed in); the browser's own
 // cookie is checked on load, since static pages can't see it.
 interface Props {
     off?: boolean;
@@ -8,8 +8,9 @@ const { off = false } = Astro.props;
 ---
 
 <p class="analytics" data-analytics-toggle data-off={off ? "" : undefined}>
-    <span class="when-on">We use analytics to see how well this is performing.</span>
-    <span class="when-off">Analytics are off.</span>
+    <span class="when-on">Analytics enabled</span>
+    <span class="when-off">Analytics disabled</span>
+    <span aria-hidden="true">·</span>
     <button type="button" class="btn neutral small">
         <span class="when-on">Turn off</span><span class="when-off">Turn on</span>
     </button>
@@ -35,7 +36,7 @@ const { off = false } = Astro.props;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 8px 12px;
+        gap: 8px;
         margin: 0;
         font-size: 12px;
         line-height: 1.6;

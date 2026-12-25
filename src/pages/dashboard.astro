@@ -20,7 +20,7 @@ const link = `https://${Astro.url.host}/rsvp?ref=${user.slackId}`;
 const slack = slackConfigured();
 
 const SLACK_RESULTS: Record<string, { tone: "" | "alert"; text: string }> = {
-    applied: { tone: "", text: "Your new pfp is set in Slack." },
+    applied: { tone: "", text: "Your Slack photo has been updated." },
     reverted: { tone: "", text: "Your old photo is back in Slack." },
     connected: { tone: "", text: "Slack connected." },
     disconnected: { tone: "", text: "Slack disconnected." },
@@ -53,7 +53,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
         data-slack={slack ? "1" : "0"}
         data-connected={connected ? "1" : "0"}
     >
-        <h2>Your pfp</h2>
+        <h2>Your profile picture</h2>
         <div class="pfp-body">
             <div class="preview" data-preview aria-live="polite">
                 <span class="placeholder muted">Loading…</span>
@@ -63,7 +63,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
                     {
                         slack && (
                             <button type="button" class="btn solid" data-apply disabled>
-                                Apply in Slack
+                                Set as my Slack photo
                             </button>
                         )
                     }
@@ -96,7 +96,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
     </section>
 
     <section class="card referrals">
-        <h2>Referrals</h2>
+        <h2>Invite friends</h2>
         <div class="stat">
             <span class="value">{referred}</span>
             <span class="label">{referred === 1 ? "person" : "people"} RSVP'd with your link</span>
@@ -252,7 +252,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             preview.innerHTML = prepared.svg;
             useSlackBtn.hidden = kind !== "upload";
         } catch (e) {
-            showError(e instanceof Error ? e.message : "Something went wrong making your pfp.");
+            showError(e instanceof Error ? e.message : "Couldn't create your profile picture.");
         } finally {
             setBusy(false);
         }
@@ -349,7 +349,7 @@ const firstName = user.name.split(/\s+/)[0] || user.name;
             throw new Error(err.error ?? "Slack didn't accept that. Try again in a minute.");
         } catch (e) {
             showError(e instanceof Error ? e.message : "Couldn't apply it in Slack.");
-            applyBtn!.textContent = "Apply in Slack";
+            applyBtn!.textContent = "Set as my Slack photo";
             setBusy(false);
         }
     }

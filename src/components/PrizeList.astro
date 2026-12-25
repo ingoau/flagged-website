@@ -1,0 +1,234 @@
+---
+interface Prize {
+    title: string;
+    photo?: string;
+    logo?: string;
+    description: string;
+    strikethrough?: string;
+}
+
+const prizes: Prize[] = [
+    { title: "Sticker packs", description: "YAY stickers" },
+    { title: "BLÅHAJ", photo: "blahaj", description: ":3" },
+    { title: "T-shirts", description: "marketing for us yay /j" },
+    {
+        title: "Flipper Zero",
+        photo: "flipper-zero",
+        description: "A handheld tool for experimenting with radio signals, NFC and infrared,",
+        strikethrough: "and larping as a hacker",
+    },
+    { title: "MP3 player", description: "for listening to legally acquired music" },
+    { title: "Steam Deck", photo: "steam-deck", description: "SteamOS doesn't count as using Arch btw" },
+    { title: "YubiKey", photo: "yubikey", description: "A physical key for signing into your accounts." },
+    { title: "USB data blocker", description: "Charge your devices through a USB port without sharing data." },
+    { title: "iFixit kit", photo: "ifixit", description: "Tools for repairing your electronics." },
+    { title: "Raspberry Pi", description: "A small, single-board computer." },
+    { title: "Pinecil", photo: "pinecil-cutout", description: "A portable USB-C soldering iron." },
+    { title: "Faraday bag", description: "A pouch that blocks wireless signals from reaching your device." },
+    { title: "LTT screwdriver", photo: "ltt-screwdriver", description: "from lttstore.com" },
+    { title: "TryHackMe", logo: "tryhackme", description: "A subscription to guided lessons and hands-on security puzzles." },
+    { title: "The Art of Deception", photo: "art-of-deception", description: "A book about how people get tricked into sharing secrets." },
+    { title: "Hack The Box", logo: "hackthebox", description: "A subscription to practise hacking in virtual labs." },
+    { title: "IDA Pro", description: "Software for reverse engineering compiled programs" },
+];
+const featured = prizes[0];
+---
+
+<ul class="prizes">
+    {prizes.map(prize => (
+        <li>
+            <button type="button" aria-pressed={prize === featured}>
+                {prize.photo && (
+                    <span class="photo" data-photo={prize.photo}>
+                        {prize.photo === "pinecil-cutout" && (
+                            <svg class="pinecil-outline" viewBox="0 0 488 192" aria-hidden="true">
+                                <path
+                                    d="M15 119 L219 62 L304 37 Q312 35 318 43
+                                       Q331 40 338 45 L345 49 L376 40 L379 37
+                                       L455 14 L473 14 L458 25 L384 49 L378 49
+                                       L347 59 Q347 69 336 75 Q333 87 327 88
+                                       L313 87 L234 112 L33 177 Q17 151 15 119Z"
+                                    fill="currentColor" stroke="currentColor" stroke-width="4"
+                                    stroke-linejoin="round" vector-effect="non-scaling-stroke"
+                                />
+                            </svg>
+                        )}
+                        <img src={`/prizes/${prize.photo}.webp`} alt="" fetchpriority="low" />
+                    </span>
+                )}
+                {prize.logo && (
+                    <span class="logo" aria-hidden="true" style={`mask-image: url(/prizes/${prize.logo}.svg)`} />
+                )}
+                {prize.title}
+            </button>
+        </li>
+    ))}
+</ul>
+<p class="description" aria-live="polite">
+    {prizes.map(prize => (
+        <span hidden={prize !== featured}>
+            {prize.description}{prize.strikethrough && <> <s>{prize.strikethrough}</s></>}
+        </span>
+    ))}
+</p>
+
+<script>
+    const descriptions = document.querySelectorAll<HTMLElement>("#prizes .description > span");
+    const buttons = document.querySelectorAll<HTMLButtonElement>("#prizes .prizes button");
+    for (const button of buttons) {
+        const select = () => {
+            if (button.getAttribute("aria-pressed") === "true") return;
+            buttons.forEach((other, index) => {
+                other.setAttribute("aria-pressed", String(other === button));
+                descriptions[index].hidden = other !== button;
+            });
+        };
+        button.addEventListener("focus", select);
+        button.addEventListener("click", select);
+        button.addEventListener("mouseenter", select);
+    }
+</script>
+
+<style>
+    .prizes {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        row-gap: 0.38em;
+        margin: 36px 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: clamp(18px, 3vw, 30px);
+        font-weight: 500;
+        line-height: 1.3;
+        letter-spacing: -0.05em;
+    }
+    li, button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.34em;
+        min-height: 1.85em;
+        max-width: 100%;
+    }
+    li:not(:last-child)::after {
+        content: "/" / "";
+        color: #395045;
+        font-weight: 400;
+        margin-right: 0.34em;
+    }
+    button {
+        font: inherit;
+        letter-spacing: inherit;
+        text-align: left;
+        background: none;
+        border: 0;
+        padding: 0;
+        color: inherit;
+        cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+        color: var(--primary);
+    }
+    .logo {
+        width: 1.55em;
+        height: 1.55em;
+        flex: none;
+        background-color: currentColor;
+        mask-size: contain;
+        mask-repeat: no-repeat;
+        mask-position: center;
+    }
+    .photo {
+        display: grid;
+        position: relative;
+        place-items: center;
+        flex: none;
+        width: 3.2em;
+        height: 1.85em;
+        --tilt: -8deg;
+        filter:
+            drop-shadow(1px 0 0 currentColor)
+            drop-shadow(-2px 0 0 currentColor)
+            drop-shadow(1px 0 0 currentColor)
+            drop-shadow(0 1px 0 currentColor)
+            drop-shadow(0 -2px 0 currentColor)
+            drop-shadow(0 1px 0 currentColor);
+    }
+    img {
+        position: absolute;
+        width: 100%;
+        height: 96%;
+        object-fit: contain;
+        transform: rotate(var(--tilt));
+        pointer-events: none;
+    }
+    [data-photo="flipper-zero"] {
+        --tilt: 10deg;
+    }
+    [data-photo="steam-deck"] {
+        --tilt: -11deg;
+        width: 3.1em;
+        height: 1.18em;
+    }
+    /* Keep the outline on the console, excluding the shadow in Valve's photo. */
+    [data-photo="steam-deck"] img {
+        width: 118%;
+        height: auto;
+        left: -10%;
+        clip-path: inset(0 14% 4% 8.6% round 6% 6% 9% 9% / 20% 20% 40% 40%);
+    }
+    [data-photo="yubikey"] {
+        --tilt: -11deg;
+        width: 1.5em;
+    }
+    [data-photo="ifixit"] {
+        --tilt: 6deg;
+        width: 2.6em;
+    }
+    [data-photo="pinecil-cutout"] {
+        --tilt: 2deg;
+        filter: none;
+    }
+    .pinecil-outline {
+        position: absolute;
+        width: 100%;
+        height: 96%;
+        overflow: visible;
+        transform: rotate(var(--tilt));
+        pointer-events: none;
+    }
+    [data-photo="ltt-screwdriver"] {
+        --tilt: 67deg;
+    }
+    [data-photo="ltt-screwdriver"] img {
+        height: 166%;
+    }
+    [data-photo="art-of-deception"] {
+        width: 1.45em;
+    }
+    .description {
+        display: flex;
+        gap: 12px;
+        border-top: 1px solid var(--line-strong);
+        margin: 24px 0 0;
+        padding-top: 14px;
+        min-height: 4.2em;
+        color: var(--dim);
+        font-size: 15px;
+        line-height: 1.55;
+    }
+    .description:not(:empty)::before {
+        content: "→" / "";
+        color: var(--primary);
+    }
+    @media (max-width: 600px) {
+        .prizes {
+            margin-top: 24px;
+            font-size: clamp(16px, 4.7vw, 18px);
+        }
+        .description {
+            font-size: 14px;
+            min-height: 5.7em;
+        }
+    }
+</style>

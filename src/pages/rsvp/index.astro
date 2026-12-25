@@ -49,8 +49,7 @@ if (Astro.request.method === "POST") {
         <h1>RSVP to Flagged</h1>
     </div>
     <p class="muted">
-        RSVPing as {user.name} ({user.slackId}). We'll let you know in Slack when
-        Flagged starts.
+        Signed in as {user.name}. RSVP and we’ll message you on Slack when Flagged starts.
     </p>
     <form action="/rsvp" method="post" class="form">
         <fieldset class="choice">

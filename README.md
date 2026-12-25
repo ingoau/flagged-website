@@ -120,3 +120,20 @@ and a referrals view. Anyone not in `ADMIN_SLACK_IDS` gets a 404.
 
 `scripts/build-rsvp-import.ts` merged the old Airtable and Zite RSVPs into D1;
 see the comment at the top for the merge rules.
+
+## Prize image sources
+
+The homepage serves optimized WebP photos and SVG logos from `public/prizes/`. The BLÅHAJ photo has a hand-traced transparency mask.
+
+| Prize | Original |
+| --- | --- |
+| BLÅHAJ | [IKEA](https://www.ikea.com/gb/en/images/products/blahaj-soft-toy-shark__0710175_pe727378_s5.jpg?f=xl) |
+| YubiKey | [Yubico](https://resources.yubico.com/53ZDUYE6/at/gkcgnvjfqrk832k4sgq3j5/yubikey5anfc-hero.png) |
+| iFixit kit | [iFixit](https://cdn.shopify.com/s/files/1/0045/4092/4007/files/NhCBVLijW2sQ3c4K_365d9723-8222-46be-8160-31cec7c50244.jpg) |
+| Pinecil | [PINE64](https://pine64.org/devices/images/pinecil.png) |
+| Steam Deck OLED | [Valve press kit](https://cdn.akamai.steamstatic.com/steamdeck/images/press/renderings/press_oled_front_english.png) |
+| Flipper Zero | [Flipper Devices](https://flipper.net/cdn/shop/files/product_flipper-zero_front.png) |
+| LTT screwdriver | [LTT Store](https://www.lttstore.com/cdn/shop/files/lttstore_LTTScrewdriver_TransparencyFile.png?v=1741052373) |
+| The Art of Deception | [Wiley](https://application.wiley-vch.de/books/tis/cover_big/0471237124.jpg) |
+| TryHackMe | [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/icons/tryhackme.svg) |
+| Hack The Box | [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/icons/hackthebox.svg) |

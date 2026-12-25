@@ -1,0 +1,169 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Logo from "../components/Logo.astro";
+import ArrowRight from "@phosphor-icons/core/regular/arrow-right.svg";
+---
+
+<Layout title="Find the hidden flag · Flagged">
+    <main id="puzzle">
+        <a href="/#ctf" aria-label="Back to Flagged"><Logo height={22} /></a>
+        <h1>Find the hidden flag</h1>
+        <code id="message">ZmxhZ3tuZXZlcl9nb25uYV9naXZlX3lvdV91cH0=</code>
+        <form>
+            <div class="entry">
+                <input id="flag" class="input" aria-label="Your flag" placeholder="flag{...}" required
+                    autocomplete="off" autocapitalize="none" spellcheck="false" />
+                <button type="submit" class="btn solid">Check</button>
+            </div>
+            <p role="status"></p>
+        </form>
+        <details class="hint">
+            <summary>Need a hint?</summary>
+            <p>
+                The <strong>=</strong> at the end is a clue. Paste the message
+                into the Input box of this
+                <a
+                    href="https://gchq.github.io/CyberChef/#recipe=From_Base64('A-Za-z0-9%2B/%3D',true,false)"
+                    target="_blank"
+                    rel="noopener noreferrer">Base64 decoder</a>
+                and copy the flag from Output.
+            </p>
+        </details>
+        <noscript>Checking flags requires JavaScript.</noscript>
+    </main>
+    <main id="success" hidden>
+        <a href="/" aria-label="Flagged home"><Logo height={22} /></a>
+        <h1 tabindex="-1">You found the flag!</h1>
+        <p>RSVP and we’ll message you on Slack when Flagged starts.</p>
+        <a class="btn solid" href="/rsvp">RSVP now <ArrowRight width={18} height={18} aria-hidden="true" /></a>
+    </main>
+</Layout>
+
+<script>
+    import confetti from "canvas-confetti";
+
+    const form = document.querySelector("form")!;
+    const input = form.querySelector("input")!;
+    const feedback = form.querySelector<HTMLElement>('[role="status"]')!;
+    const message = document.getElementById("message")!.textContent!.trim();
+    const flag = atob(message);
+
+    input.addEventListener("input", () => {
+        feedback.textContent = "";
+        input.removeAttribute("aria-invalid");
+    });
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const answer = input.value.trim();
+        if (answer === flag) {
+            const success = document.getElementById("success")!;
+            document.getElementById("puzzle")!.hidden = true;
+            success.hidden = false;
+            document.title = "You found the flag! · Flagged";
+            success.querySelector("h1")!.focus();
+            confetti({
+                particleCount: 130,
+                spread: 95,
+                origin: { y: 0.65 },
+                colors: ["#2ecc10", "#a0fa78", "#f6f9fa", "#00b7cc"],
+                disableForReducedMotion: true,
+            });
+            return;
+        }
+
+        input.setAttribute("aria-invalid", "true");
+        if (answer === message) {
+            feedback.textContent = "That’s still the encoded message.";
+        } else if (`flag{${answer}}` === flag) {
+            feedback.textContent = "You’ve got the right answer, but the format’s off.";
+        } else {
+            feedback.textContent = "Not quite. Give it another go.";
+        }
+    });
+</script>
+
+<style>
+    main:not([hidden]) {
+        max-width: 620px;
+        min-height: 100svh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        margin: 0 auto;
+        padding: 32px 20px;
+        color: var(--text-dim);
+        font-size: 15px;
+        line-height: 1.6;
+    }
+    h1 {
+        margin: 36px 0 16px;
+        font: 500 clamp(23px, 6.6vw, 40px) / 1.2 var(--font-mono);
+        letter-spacing: -0.04em;
+        color: var(--foreground);
+    }
+    form, .hint {
+        width: 100%;
+        max-width: 440px;
+    }
+    p {
+        margin: 0;
+    }
+    code {
+        color: var(--primary);
+        font: 500 clamp(15px, 3.7vw, 22px)/1.5 var(--font-mono);
+        overflow-wrap: anywhere;
+        user-select: all;
+        padding: 0;
+        margin: 0 0 32px;
+        background: none;
+        border: 0;
+    }
+    .hint {
+        margin-top: 12px;
+        font-size: 14px;
+    }
+    .hint summary {
+        cursor: pointer;
+        line-height: 44px;
+        color: var(--muted);
+    }
+    .hint summary:hover, .hint[open] summary {
+        color: var(--foreground);
+    }
+    .entry {
+        display: flex;
+        gap: 8px;
+    }
+    input {
+        min-width: 0;
+        padding: 10px 12px;
+        font-size: 16px;
+    }
+    .btn {
+        min-height: 44px;
+        font-size: 14px;
+    }
+    [role="status"]:not(:empty) {
+        margin-top: 12px;
+        color: var(--alert-text);
+    }
+    #success h1 {
+        font-size: clamp(34px, 6vw, 54px);
+        color: var(--primary);
+        text-wrap: balance;
+        outline: none;
+    }
+    #success p {
+        max-width: 44ch;
+        text-wrap: pretty;
+    }
+    #success .btn {
+        margin: 32px 0 12px;
+        padding: 14px 26px;
+        font-size: 16px;
+        gap: 12px;
+    }
+</style>

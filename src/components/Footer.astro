@@ -1,0 +1,123 @@
+---
+import ArrowUpRight from "@phosphor-icons/core/regular/arrow-up-right.svg";
+import { CODE_OF_CONDUCT_URL, FLAGGED_SLACK_URL } from "../lib/links";
+import AnalyticsToggle from "./AnalyticsToggle.astro";
+import Logo from "./Logo.astro";
+
+const community = [
+    ["Clubs", "https://hackclub.com/clubs"],
+    ["Hackathons", "https://hackathons.hackclub.com/"],
+    ["Join Slack", "https://slack.hackclub.com/"],
+    ["Code of conduct", CODE_OF_CONDUCT_URL],
+];
+---
+
+<footer>
+    <div class="inner">
+        <div class="about">
+            <a href="/" aria-label="Flagged home"><Logo height={28} glow={false} /></a>
+            <p>
+                Flagged is a program from <a href="https://hackclub.com/">Hack Club</a>,
+                a nonprofit where teenagers learn to code together.
+                You can start a club at school, meet other teens at a hackathon
+                or get help with a project on Slack.
+            </p>
+        </div>
+        <nav aria-label="Flagged">
+            <h2>Flagged</h2>
+            <a href="/challenge">Try a challenge</a>
+            <a href="/rsvp">RSVP</a>
+            <a href="/dashboard">My dashboard</a>
+            <a href={FLAGGED_SLACK_URL}>#flagged <ArrowUpRight width={14} height={14} aria-hidden="true" /></a>
+        </nav>
+        <nav aria-label="Hack Club">
+            <h2>Hack Club</h2>
+            {community.map(([label, href]) => (
+                <a href={href}>{label} <ArrowUpRight width={14} height={14} aria-hidden="true" /></a>
+            ))}
+        </nav>
+        <div class="credits">
+            <span>Made with &lt;3 by Jame and Ingo</span>
+            <AnalyticsToggle />
+        </div>
+    </div>
+</footer>
+
+<style>
+    footer {
+        position: relative;
+        isolation: isolate;
+        border-top: 1px solid var(--line);
+        font-size: 14px;
+        color: var(--dim);
+    }
+    footer::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: radial-gradient(circle, rgba(var(--primary-rgb), 0.36) 1px, transparent 1.5px) center / 14px 14px;
+        mask-image: radial-gradient(ellipse 80% 125% at 100% 110%, black, transparent 80%),
+            radial-gradient(ellipse 42% 90% at 0 100%, #0007, transparent);
+    }
+    .inner {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 64px 32px 32px;
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr;
+        gap: 48px clamp(32px, 6vw, 88px);
+    }
+    .about p {
+        margin: 20px 0 0;
+        line-height: 1.75;
+        max-width: 54ch;
+    }
+    nav {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    h2 {
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--foreground);
+        margin: 0 0 12px;
+    }
+    nav a {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 34px;
+        color: inherit;
+    }
+    nav a:hover {
+        color: var(--primary);
+    }
+    .credits {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 24px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 12px;
+    }
+    @media (max-width: 800px) {
+        .inner {
+            grid-template-columns: 1fr 1fr;
+            gap: 32px 12px;
+            padding: 40px 16px 24px;
+        }
+        .about {
+            grid-column: 1 / -1;
+        }
+        nav a {
+            min-height: 44px;
+            font-size: 13px;
+        }
+    }
+</style>
